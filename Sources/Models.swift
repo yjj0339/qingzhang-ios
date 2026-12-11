@@ -11,8 +11,11 @@ final class Entry {
     var note: String = ""
     var date: Date = Date()
     var createdAt: Date = Date()
+    var source: String = "manual"      // manual / voice / screenshot / shortcut
+    var fingerprint: String = ""       // 截图去重用
 
-    init(cents: Int, isIncome: Bool, category: String, note: String = "", date: Date = Date()) {
+    init(cents: Int, isIncome: Bool, category: String, note: String = "", date: Date = Date(),
+         source: String = "manual", fingerprint: String = "") {
         self.id = UUID()
         self.cents = cents
         self.isIncome = isIncome
@@ -20,8 +23,84 @@ final class Entry {
         self.note = note
         self.date = date
         self.createdAt = Date()
+        self.source = source
+        self.fingerprint = fingerprint
     }
 }
+
+@Model
+final class TodoItem {
+    var id: UUID = UUID()
+    var title: String = ""
+    var due: Date? = nil
+    var done: Bool = false
+    var doneAt: Date? = nil
+    var createdAt: Date = Date()
+    init(title: String, due: Date? = nil) {
+        self.id = UUID(); self.title = title; self.due = due; self.createdAt = Date()
+    }
+}
+
+@Model
+final class Habit {
+    var id: UUID = UUID()
+    var name: String = ""
+    var symbol: String = "checkmark"
+    var colorIndex: Int = 0
+    var order: Int = 0
+    var createdAt: Date = Date()
+    init(name: String, symbol: String, colorIndex: Int, order: Int) {
+        self.id = UUID(); self.name = name; self.symbol = symbol; self.colorIndex = colorIndex; self.order = order
+        self.createdAt = Date()
+    }
+}
+
+@Model
+final class HabitLog {
+    var habitID: UUID = UUID()
+    var day: Date = Date()
+    var count: Int = 1
+    init(habitID: UUID, day: Date, count: Int = 1) {
+        self.habitID = habitID; self.day = day; self.count = count
+    }
+}
+
+@Model
+final class FocusSession {
+    var start: Date = Date()
+    var minutes: Int = 25
+    var label: String = "专注"
+    init(start: Date, minutes: Int, label: String) {
+        self.start = start; self.minutes = minutes; self.label = label
+    }
+}
+
+@Model
+final class Countdown {
+    var id: UUID = UUID()
+    var title: String = ""
+    var date: Date = Date()
+    var symbol: String = "calendar"
+    var createdAt: Date = Date()
+    init(title: String, date: Date, symbol: String = "calendar") {
+        self.id = UUID(); self.title = title; self.date = date; self.symbol = symbol; self.createdAt = Date()
+    }
+    var daysLeft: Int {
+        Calendar.current.dateComponents([.day], from: Date().startOfDay, to: date.startOfDay).day ?? 0
+    }
+}
+
+enum Palette {
+    static let colors: [Color] = [
+        Color(red: 0.25, green: 0.52, blue: 0.98), Color(red: 0.13, green: 0.65, blue: 0.55),
+        Color(red: 1.00, green: 0.58, blue: 0.33), Color(red: 0.63, green: 0.47, blue: 1.00),
+        Color(red: 1.00, green: 0.47, blue: 0.63), Color(red: 0.27, green: 0.75, blue: 0.90),
+        Color(red: 0.95, green: 0.70, blue: 0.25)
+    ]
+    static func color(_ i: Int) -> Color { colors[((i % colors.count) + colors.count) % colors.count] }
+}
+
+let allModels: [any PersistentModel.Type] = [Entry.self, TodoItem.self, Habit.self, HabitLog.self, FocusSession.self, Countdown.self]
 
 struct Category: Identifiable {
     let id: String

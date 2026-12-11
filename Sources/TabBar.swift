@@ -9,13 +9,14 @@ struct GlassTabBar: View {
     var body: some View {
         HStack(spacing: 12) {
             HStack(spacing: 2) {
-                item(0, "明细", "list.bullet.rectangle.portrait")
-                item(1, "统计", "chart.pie.fill")
-                item(2, "我的", "person.crop.circle")
+                item(0, "工作台", "square.grid.2x2.fill")
+                item(1, "账本", "list.bullet.rectangle.portrait")
+                item(2, "报告", "chart.pie.fill")
+                item(3, "我的", "person.crop.circle")
             }
             .padding(5)
             .glassCard(32)
-            AddButton(action: onAdd)
+            AddButton(action: onAdd, icon: "mic.fill")
         }
         .padding(.horizontal, 18)
         .padding(.bottom, 2)

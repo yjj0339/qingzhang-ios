@@ -22,6 +22,7 @@ struct MineView: View {
                 VStack(spacing: 16) {
                     profileCard
                     calendarCard
+                    AISettingsSection()
                     section {
                         budgetRow
                         divider
@@ -38,7 +39,7 @@ struct MineView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Text("晴账 1.0 · 数据只保存在这台 iPhone 上")
+                    Text("晴账 2.0 · 账本数据只保存在这台 iPhone 上")
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.faint)
                         .padding(.top, 6)

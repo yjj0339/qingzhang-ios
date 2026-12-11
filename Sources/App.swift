@@ -4,31 +4,29 @@ import LocalAuthentication
 
 @main
 struct QingZhangApp: App {
-    let container: ModelContainer
+    @StateObject private var watcher = ScreenshotWatcher()
 
     init() {
-        let config = ModelConfiguration(isStoredInMemoryOnly: Launch.demo)
-        do {
-            container = try ModelContainer(for: Entry.self, configurations: config)
-        } catch {
-            container = try! ModelContainer(for: Entry.self,
-                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        }
-        if Launch.demo { Demo.seed(container.mainContext) }
+        let ctx = SharedStore.container.mainContext
+        if Launch.demo { Demo.seed(ctx) } else { Saver.seedHabitsIfNeeded(ctx: ctx) }
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
+                .environmentObject(watcher)
                 .preferredColorScheme(.light)
         }
-        .modelContainer(container)
+        .modelContainer(SharedStore.container)
     }
 }
 
 struct RootView: View {
+    @EnvironmentObject private var watcher: ScreenshotWatcher
     @State private var tab: Int = Launch.tab
     @State private var showAdd: Bool = Launch.showAdd
+    @State private var showCapture: Bool = Launch.args.contains("-capture")
+    @State private var capturePrefill: [ParsedItem] = []
     @AppStorage("faceLock") private var faceLock = false
     @State private var locked = false
     @Environment(\.scenePhase) private var phase
@@ -36,20 +34,29 @@ struct RootView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             TabView(selection: $tab) {
+                WorkbenchView(tab: $tab) { prefill in
+                    capturePrefill = prefill
+                    showCapture = true
+                }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(0)
                 HomeView()
                     .toolbar(.hidden, for: .tabBar)
-                    .tag(0)
+                    .tag(1)
                 StatsView()
                     .toolbar(.hidden, for: .tabBar)
-                    .tag(1)
+                    .tag(2)
                 MineView()
                     .toolbar(.hidden, for: .tabBar)
-                    .tag(2)
+                    .tag(3)
             }
             .tint(Theme.accent)
 
-            GlassTabBar(tab: $tab) { showAdd = true }
-                .ignoresSafeArea(.keyboard)
+            GlassTabBar(tab: $tab) {
+                capturePrefill = []
+                showCapture = true
+            }
+            .ignoresSafeArea(.keyboard)
 
             if locked {
                 LockView { unlock() }
@@ -60,12 +67,19 @@ struct RootView: View {
         .sheet(isPresented: $showAdd) {
             AddEntryView(editing: nil)
         }
+        .sheet(isPresented: $showCapture) {
+            CaptureView(prefill: capturePrefill)
+        }
         .onAppear {
             if faceLock { locked = true; unlock() }
+            watcher.scan()
         }
         .onChange(of: phase) { _, p in
             if p == .background && faceLock { locked = true }
-            if p == .active && locked { unlock() }
+            if p == .active {
+                if locked { unlock() }
+                watcher.scan()
+            }
         }
     }
 
@@ -149,7 +163,8 @@ enum Demo {
                 let cents = (p.1 + r.int(p.2 - p.1)) / 10 * 10
                 let note = p.3[r.int(p.3.count)]
                 let t = day.addingTimeInterval(Double(8 * 3600 + r.int(13 * 3600)))
-                ctx.insert(Entry(cents: cents, isIncome: false, category: p.0, note: note, date: t))
+                let src = ["voice", "voice", "screenshot", "manual"][r.int(4)]
+                ctx.insert(Entry(cents: cents, isIncome: false, category: p.0, note: note, date: t, source: src))
             }
             let dc = cal.component(.day, from: day)
             let m = cal.component(.month, from: day)
@@ -172,6 +187,43 @@ enum Demo {
                                  note: "基金收益", date: day.addingTimeInterval(15 * 3600)))
             }
         }
+        seedLife(ctx, &r, today: today)
         try? ctx.save()
+    }
+
+    static func seedLife(_ ctx: ModelContext, _ r: inout Rng, today: Date) {
+        let cal = Calendar.current
+        let hs: [(String, String)] = [("喝水", "drop.fill"), ("运动", "figure.run"), ("阅读", "book.fill"), ("早睡", "moon.fill"), ("背单词", "character.book.closed.fill")]
+        var habits: [Habit] = []
+        for (i, h) in hs.enumerated() {
+            let hb = Habit(name: h.0, symbol: h.1, colorIndex: i, order: i)
+            ctx.insert(hb)
+            habits.append(hb)
+        }
+        for back in 0..<40 {
+            guard let d = cal.date(byAdding: .day, value: -back, to: today) else { continue }
+            for (i, h) in habits.enumerated() {
+                let chance = [92, 60, 70, 45, 55][i]
+                if back == 0 && i >= 2 { continue }
+                if r.int(100) < chance { ctx.insert(HabitLog(habitID: h.id, day: d, count: i == 0 ? 2 + r.int(4) : 1)) }
+            }
+            if r.int(100) < 75 {
+                let m = [25, 25, 45, 60, 30][r.int(5)]
+                ctx.insert(FocusSession(start: d.addingTimeInterval(Double(9 * 3600 + r.int(9 * 3600))), minutes: m, label: ["专注", "学习", "工作"][r.int(3)]))
+            }
+        }
+        let todoList: [(String, Int, Int?)] = [("交季度报告", 0, 17), ("给妈妈打电话", 0, nil), ("预约牙医", 2, 15), ("买猫粮", 1, nil), ("续费云盘会员", 5, nil)]
+        for t in todoList {
+            var due: Date? = cal.date(byAdding: .day, value: t.1, to: today)
+            if let h = t.2, let dd = due { due = cal.date(bySettingHour: h, minute: 0, second: 0, of: dd) }
+            if t.2 == nil && t.1 == 0 { due = nil }
+            ctx.insert(TodoItem(title: t.0, due: due))
+        }
+        let done = TodoItem(title: "整理发票", due: nil)
+        done.done = true
+        done.doneAt = Date()
+        ctx.insert(done)
+        if let d1 = cal.date(byAdding: .day, value: 18, to: today) { ctx.insert(Countdown(title: "元旦旅行出发", date: d1)) }
+        if let d2 = cal.date(byAdding: .day, value: 47, to: today) { ctx.insert(Countdown(title: "妈妈生日", date: d2)) }
     }
 }

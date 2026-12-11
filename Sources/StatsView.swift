@@ -49,6 +49,8 @@ struct StatsView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     header
+                    LifeReportCard(month: month)
+                    AskCard()
                     summaryCard
                     if total > 0 {
                         donutCard

@@ -32,5 +32,8 @@ targets:
         UILaunchScreen: {}
         UIApplicationSupportsIndirectInputEvents: true
         NSFaceIDUsageDescription: 用面容 ID 保护你的账本
+        NSMicrophoneUsageDescription: 用麦克风听你说的话，帮你一句话记账、加待办
+        NSSpeechRecognitionUsageDescription: 把你说的话转成文字，自动记账和整理
+        NSPhotoLibraryUsageDescription: 读取支付截图，自动识别金额和商家帮你记账
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

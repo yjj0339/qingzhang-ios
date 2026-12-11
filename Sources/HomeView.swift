@@ -236,7 +236,7 @@ struct EmptyCard: View {
             Text("开始记第一笔")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Theme.ink)
-            Text("点右下角的 + ，3 秒记好一笔账")
+            Text("点右下角麦克风，说一句话就记好")
                 .font(.system(size: 14))
                 .foregroundStyle(Theme.sub)
         }
@@ -248,14 +248,15 @@ struct EmptyCard: View {
 
 struct AddButton: View {
     let action: () -> Void
+    var icon: String = "plus"
     @State private var tap = 0
     var body: some View {
         Button {
             tap += 1
             action()
         } label: {
-            Image(systemName: "plus")
-                .font(.system(size: 26, weight: .semibold))
+            Image(systemName: icon)
+                .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 64, height: 64)
                 .background(Circle().fill(Theme.accentGradient))
@@ -264,6 +265,6 @@ struct AddButton: View {
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.impact(weight: .medium), trigger: tap)
-        .accessibilityLabel("记一笔")
+        .accessibilityLabel("AI 速记")
     }
 }
