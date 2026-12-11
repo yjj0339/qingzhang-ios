@@ -250,7 +250,8 @@ enum SmartParser {
             let hao = try! NSRegularExpression(pattern: "(\\d{1,2})[号日](?!\\d|线)")
             if let m = hao.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
                let r = Range(m.range(at: 1), in: text), let d = Int(text[r]), (1...31).contains(d) {
-                var comps = cal.dateComponents([.year, .month], from: base)
+                let nextMonth = text.contains("下个月") || text.contains("下月")
+                var comps = cal.dateComponents([.year, .month], from: nextMonth ? base.addingMonths(1) : base)
                 comps.day = d
                 if let dd = cal.date(from: comps) { day = dd; found = true }
             }
@@ -292,11 +293,39 @@ enum SmartParser {
         ("瑜伽", "figure.mind.and.body"), ("护肤", "sparkles"), ("吃药", "pills.fill"), ("学习", "graduationcap.fill")
     ]
 
+    static let habitAliases: [(String, String)] = [
+        ("喝水", "喝.{0,5}水"), ("跑步", "跑.{0,4}(步|公里|km)|跑步"), ("阅读", "(读|看).{0,4}书|阅读"),
+        ("运动", "运动|锻炼"), ("健身", "健身|撸铁|练腿|练胸"), ("背单词", "背.{0,3}单词"), ("早睡", "早睡"),
+        ("早起", "早起"), ("冥想", "冥想"), ("散步", "散步|遛弯"), ("瑜伽", "瑜伽"), ("吃药", "吃.{0,2}药"), ("护肤", "护肤")
+    ]
+
+    static func matchHabit(_ c: String) -> (String, String)? {
+        for (name, pattern) in habitAliases where c.range(of: pattern, options: .regularExpression) != nil {
+            let sym = habitWords.first { $0.0 == name }?.1 ?? "checkmark.circle.fill"
+            return (name, sym)
+        }
+        return habitWords.first { c.contains($0.0) }
+    }
+
     static func splitClauses(_ text: String) -> [String] {
         var t = text
         for sep in ["然后", "还有", "另外", "以及", "再加上"] { t = t.replacingOccurrences(of: sep, with: "，") }
         let parts = t.components(separatedBy: CharacterSet(charactersIn: "，,。；;、！!？?\n"))
-        return parts.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        var out: [String] = []
+        for p in parts {
+            let numCount = (try? NSRegularExpression(pattern: "\\d+").numberOfMatches(in: p, range: NSRange(p.startIndex..., in: p))) ?? 0
+            let frags = numCount >= 2 ? p.split(whereSeparator: { $0 == " " || $0 == "\u{3000}" }).map(String.init) : [p.trimmingCharacters(in: .whitespaces)]
+            for frag in frags {
+                let hasCJK = frag.range(of: "\\p{Han}", options: .regularExpression) != nil
+                let onlyAmount = frag.range(of: "^[¥￥]?\\d+(\\.\\d+)?(块钱|块|元)?$", options: .regularExpression) != nil
+                if let last = out.last, (!hasCJK || onlyAmount) || last.range(of: "\\d", options: .regularExpression) == nil && frag.range(of: "^[¥￥]?\\d", options: .regularExpression) != nil {
+                    out[out.count - 1] = last + frag
+                } else {
+                    out.append(frag)
+                }
+            }
+        }
+        return out.filter { !$0.isEmpty }
     }
 
     static func parse(_ raw: String, base: Date = Date()) -> [ParsedItem] {
@@ -315,15 +344,20 @@ enum SmartParser {
 
     private static func clean(_ s: String) -> String {
         var t = s
-        let junk = ["提醒我", "记得", "别忘了", "不要忘了", "帮我记", "记一下", "记一笔", "我", "今天", "昨天", "前天", "明天", "后天",
-                    "花了", "付了", "用了", "消费了", "块钱", "块", "元", "了", "一共", "总共", "打卡", "待办"]
+        let patterns = [
+            "\\d+号线", "(下下|下|这|本|上)?个?(周|星期|礼拜)[一二三四五六日天1-7]", "(下|这|本|上)个?月",
+            "(\\d{4}[年\\-/])?\\d{1,2}[月\\-/]\\d{1,2}[日号]?", "\\d{1,2}[号日](?!\\d)",
+            "(上午|下午|晚上|中午|早上|傍晚|凌晨)?\\d{1,2}[:：]\\d{2}", "(上午|下午|晚上|中午|早上|傍晚|凌晨)?\\d{1,2}点(半|\\d{1,2}分?)?",
+            "[¥￥]?\\d+(\\.\\d+)?\\s*(块钱|块|元|毛|角|杯|次|组|页|公里|km|分钟|个小时|小时)?\\d?"
+        ]
+        for p in patterns { t = t.replacingOccurrences(of: p, with: "", options: .regularExpression) }
+        let junk = ["提醒我", "记得", "别忘了", "不要忘了", "帮我记", "记一下", "记一笔", "大后天", "后天", "明天", "今天", "昨天", "前天",
+                    "今早", "今晚", "明早", "明晚", "昨晚", "花了", "付了", "用了", "消费了", "一共", "总共", "打卡", "待办", "倒数日", "倒数", "倒计时",
+                    "上午", "下午", "晚上", "中午", "早上", "傍晚"]
         for j in junk { t = t.replacingOccurrences(of: j, with: "") }
-        t = t.replacingOccurrences(of: "\\d+(\\.\\d+)?", with: "", options: .regularExpression)
-        t = t.replacingOccurrences(of: "[¥￥:：]", with: "", options: .regularExpression)
-        for w in ["上午", "下午", "晚上", "中午", "早上", "傍晚", "点半", "点", "分", "号", "月", "日", "周一", "周二", "周三", "周四", "周五", "周六", "周日", "下周"] {
-            t = t.replacingOccurrences(of: w, with: "")
-        }
-        return t.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "的在去给")))
+        if t.hasPrefix("我") { t.removeFirst() }
+        t = t.replacingOccurrences(of: "了", with: "")
+        return t.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "的在去给坐要，,")))
     }
 
     static func parseClause(_ c: String, date: Date, hasTime: Bool) -> ParsedItem? {
@@ -345,8 +379,8 @@ enum SmartParser {
         }
         // 打卡
         if amount == nil || c.contains("打卡") {
-            if let hw = habitWords.first(where: { c.contains($0.0) }),
-               c.contains("打卡") || c.contains("了") || c.contains("完") || c.contains("喝") {
+            if let hw = matchHabit(c),
+               c.contains("打卡") || c.contains("了") || c.contains("完") || c.contains("喝") || c.contains("过") {
                 var count = 1
                 if let m = try? NSRegularExpression(pattern: "(\\d+)\\s*(杯|次|组|页|公里|km)").firstMatch(in: c, range: NSRange(c.startIndex..., in: c)),
                    let r = Range(m.range(at: 1), in: c) { count = max(1, Int(c[r]) ?? 1) }
