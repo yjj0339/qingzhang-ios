@@ -1,0 +1,9 @@
+build/
+simbuild/
+Payload/
+*.ipa
+*.xcodeproj/
+Sources/Info.plist
+shots/
+dist/
+

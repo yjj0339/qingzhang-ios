@@ -1,0 +1,217 @@
+import SwiftUI
+import SwiftData
+
+struct MineView: View {
+    @Query(sort: \Entry.date, order: .reverse) private var entries: [Entry]
+    @Environment(\.modelContext) private var ctx
+    @AppStorage("budgetYuan") private var budgetYuan: Int = 5000
+    @AppStorage("faceLock") private var faceLock = false
+    @State private var budgetText = ""
+    @State private var confirmClear = false
+    @FocusState private var budgetFocused: Bool
+
+    private var days: Int { Set(entries.map { $0.date.startOfDay }).count }
+    private var totalOut: Int { entries.filter { !$0.isIncome }.reduce(0) { $0 + $1.cents } }
+    private var totalIn: Int { entries.filter { $0.isIncome }.reduce(0) { $0 + $1.cents } }
+
+    var body: some View {
+        ZStack {
+            FlowBackground()
+                .onTapGesture { budgetFocused = false }
+            ScrollView {
+                VStack(spacing: 16) {
+                    profileCard
+                    section {
+                        budgetRow
+                        divider
+                        toggleRow
+                    }
+                    section {
+                        ShareLink(item: csvURL(), preview: SharePreview("晴账导出.csv")) {
+                            row(icon: "square.and.arrow.up", color: Theme.accent, title: "导出账单", detail: "CSV 表格，可用 Excel / WPS 打开")
+                        }
+                        .buttonStyle(.plain)
+                        divider
+                        Button { confirmClear = true } label: {
+                            row(icon: "trash", color: Theme.warn, title: "清空全部账单", detail: nil, showChevron: false)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Text("晴账 1.0 · 数据只保存在这台 iPhone 上")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.faint)
+                        .padding(.top, 6)
+                    Color.clear.frame(height: 40)
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 10)
+            }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .onAppear { budgetText = budgetYuan > 0 ? "\(budgetYuan)" : "" }
+        .confirmationDialog("确定清空全部 \(entries.count) 笔账单吗？清空后无法恢复。",
+                            isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("清空", role: .destructive) {
+                try? ctx.delete(model: Entry.self)
+                try? ctx.save()
+            }
+            Button("取消", role: .cancel) {}
+        }
+    }
+
+    private var profileCard: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Theme.accentGradient)
+                    Text("¥")
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                }
+                .frame(width: 58, height: 58)
+                .shadow(color: Theme.accent.opacity(0.3), radius: 10, x: 0, y: 6)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("我的账本")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(Theme.ink)
+                    Text("已坚持记账 \(days) 天")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Theme.sub)
+                }
+                Spacer()
+            }
+            HStack(spacing: 0) {
+                stat("总笔数", "\(entries.count)")
+                stat("总支出", "¥" + Money.str(totalOut))
+                stat("总收入", "¥" + Money.str(totalIn))
+            }
+        }
+        .padding(22)
+        .glassCard(30)
+    }
+
+    private func stat(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.faint)
+            Text(value)
+                .font(Theme.money(16))
+                .foregroundStyle(Theme.ink)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func section<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        VStack(spacing: 0) { content() }
+            .padding(.vertical, 4)
+            .glassCard(24)
+    }
+
+    private var divider: some View {
+        Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 64)
+    }
+
+    private var budgetRow: some View {
+        HStack(spacing: 14) {
+            iconBox("target", Theme.accent)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("每月预算")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Theme.ink)
+                Text("首页会显示剩余和日均可用")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.faint)
+            }
+            Spacer()
+            HStack(spacing: 2) {
+                Text("¥").foregroundStyle(Theme.sub)
+                TextField("不设", text: $budgetText)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .focused($budgetFocused)
+                    .frame(width: 80)
+                    .onChange(of: budgetText) { _, v in
+                        let digits = v.filter { $0.isNumber }
+                        if digits != v { budgetText = digits }
+                        budgetYuan = min(99_999_999, Int(digits) ?? 0)
+                    }
+            }
+            .font(Theme.money(17))
+            .foregroundStyle(Theme.ink)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    private var toggleRow: some View {
+        HStack(spacing: 14) {
+            iconBox("faceid", Theme.income)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("面容 ID 锁")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Theme.ink)
+                Text("打开 App 时需要解锁")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.faint)
+            }
+            Spacer()
+            Toggle("", isOn: $faceLock)
+                .labelsHidden()
+                .tint(Theme.accent)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    private func row(icon: String, color: Color, title: String, detail: String?, showChevron: Bool = true) -> some View {
+        HStack(spacing: 14) {
+            iconBox(icon, color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(color == Theme.warn ? Theme.warn : Theme.ink)
+                if let d = detail {
+                    Text(d)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.faint)
+                }
+            }
+            Spacer()
+            if showChevron {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.faint)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+    }
+
+    private func iconBox(_ name: String, _ color: Color) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(color)
+            .frame(width: 34, height: 34)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(color.opacity(0.14)))
+    }
+
+    private func csvURL() -> URL {
+        var s = "日期,类型,分类,金额,备注\n"
+        for e in entries {
+            let kind = e.isIncome ? "收入" : "支出"
+            let name = Cats.get(e.category).name
+            let note = e.note.replacingOccurrences(of: ",", with: "，").replacingOccurrences(of: "\n", with: " ")
+            s += "\(Fmt.csv.string(from: e.date)),\(kind),\(name),\(Money.plain(e.cents)),\(note)\n"
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("晴账导出.csv")
+        try? Data(("\u{FEFF}" + s).utf8).write(to: url)
+        return url
+    }
+}
