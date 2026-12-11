@@ -234,7 +234,10 @@ enum BillParser {
             t = t.replacingOccurrences(of: "(股份)?有限(责任)?公司$", with: "", options: .regularExpression)
             t = t.replacingOccurrences(of: "[(（][^)）]*[)）]", with: "", options: .regularExpression)
         }
-        return t.trimmingCharacters(in: CharacterSet(charactersIn: " -:·•>›"))
+        // 末尾的箭头 “›” 常被认成 “，” “>”；分店名 “(春熙路店)” 去掉，标题更干净
+        t = t.trimmingCharacters(in: CharacterSet(charactersIn: " -:·•>›，,。.、》"))
+        t = t.replacingOccurrences(of: "[(（][^)）]{1,12}店[)）]$", with: "", options: .regularExpression)
+        return t.trimmingCharacters(in: CharacterSet(charactersIn: " -:·•>›，,。.、》"))
     }
 
     static func detectSource(_ all: String) -> String {
