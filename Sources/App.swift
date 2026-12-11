@@ -34,19 +34,22 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .bottom) {
             TabView(selection: $tab) {
-                HomeView(showAdd: $showAdd)
-                    .tabItem { Label("明细", systemImage: "list.bullet.rectangle.portrait") }
+                HomeView()
+                    .toolbar(.hidden, for: .tabBar)
                     .tag(0)
                 StatsView()
-                    .tabItem { Label("统计", systemImage: "chart.pie.fill") }
+                    .toolbar(.hidden, for: .tabBar)
                     .tag(1)
                 MineView()
-                    .tabItem { Label("我的", systemImage: "person.crop.circle") }
+                    .toolbar(.hidden, for: .tabBar)
                     .tag(2)
             }
             .tint(Theme.accent)
+
+            GlassTabBar(tab: $tab) { showAdd = true }
+                .ignoresSafeArea(.keyboard)
 
             if locked {
                 LockView { unlock() }

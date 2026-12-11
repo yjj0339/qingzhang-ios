@@ -21,6 +21,7 @@ struct MineView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     profileCard
+                    calendarCard
                     section {
                         budgetRow
                         divider
@@ -41,7 +42,7 @@ struct MineView: View {
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.faint)
                         .padding(.top, 6)
-                    Color.clear.frame(height: 40)
+                    Color.clear.frame(height: 100)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 10)
@@ -58,6 +59,91 @@ struct MineView: View {
             }
             Button("取消", role: .cancel) {}
         }
+    }
+
+    private struct CalDay: Identifiable {
+        let id: Int
+        let day: Int?
+        let cents: Int
+        let isToday: Bool
+    }
+
+    private static let cnCal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.locale = Locale(identifier: "zh_CN")
+        c.firstWeekday = 2
+        return c
+    }()
+
+    private var calDays: [CalDay] {
+        let cal = Self.cnCal
+        let start = Date().startOfMonth
+        let count = cal.range(of: .day, in: .month, for: start)?.count ?? 30
+        let lead = (cal.component(.weekday, from: start) - cal.firstWeekday + 7) % 7
+        let today = cal.component(.day, from: Date())
+        var sums: [Int: Int] = [:]
+        for e in entries where !e.isIncome && e.date.sameMonth(start) {
+            sums[cal.component(.day, from: e.date), default: 0] += e.cents
+        }
+        var out: [CalDay] = []
+        for i in 0..<lead { out.append(CalDay(id: -1 - i, day: nil, cents: 0, isToday: false)) }
+        for d in 1...count { out.append(CalDay(id: d, day: d, cents: sums[d] ?? 0, isToday: d == today)) }
+        return out
+    }
+
+    private var calendarCard: some View {
+        let days = calDays
+        let maxC = max(1, days.map { $0.cents }.max() ?? 1)
+        let recorded = days.filter { $0.cents > 0 }.count
+        let cols = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(Fmt.month.string(from: Date()) + "记账日历")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                Spacer()
+                Text("记了 \(recorded) 天")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Theme.sub)
+            }
+            LazyVGrid(columns: cols, spacing: 6) {
+                ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { w in
+                    Text(w)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Theme.faint)
+                        .frame(height: 18)
+                }
+                ForEach(days) { d in
+                    let r = Double(d.cents) / Double(maxC)
+                    ZStack {
+                        if let n = d.day {
+                            Circle()
+                                .fill(d.cents > 0 ? Theme.accent.opacity(0.14 + 0.66 * r) : Color.white.opacity(0.5))
+                            if d.isToday {
+                                Circle().stroke(Theme.accent, lineWidth: 1.5)
+                            }
+                            Text("\(n)")
+                                .font(.system(size: 12, weight: d.isToday ? .bold : .medium, design: .rounded))
+                                .foregroundStyle(r > 0.5 ? Color.white : Theme.ink.opacity(0.75))
+                        }
+                    }
+                    .frame(height: 34)
+                }
+            }
+            HStack(spacing: 6) {
+                Text("少")
+                ForEach([0.15, 0.4, 0.65, 0.9], id: \.self) { v in
+                    Circle().fill(Theme.accent.opacity(0.14 + 0.66 * v)).frame(width: 10, height: 10)
+                }
+                Text("多")
+                Spacer()
+                Text("颜色越深，当天花得越多")
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.faint)
+        }
+        .padding(20)
+        .glassCard(28)
     }
 
     private var profileCard: some View {
@@ -135,7 +221,8 @@ struct MineView: View {
                     .keyboardType(.numberPad)
                     .multilineTextAlignment(.trailing)
                     .focused($budgetFocused)
-                    .frame(width: 80)
+                    .frame(minWidth: 36)
+                    .fixedSize()
                     .onChange(of: budgetText) { _, v in
                         let digits = v.filter { $0.isNumber }
                         if digits != v { budgetText = digits }

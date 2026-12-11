@@ -6,6 +6,7 @@ struct StatsView: View {
     @Query(sort: \Entry.date, order: .reverse) private var entries: [Entry]
     @State private var month: Date = Date().startOfMonth
     @State private var income = false
+    @AppStorage("budgetYuan") private var budgetYuan: Int = 5000
 
     struct Slice: Identifiable {
         let id: String
@@ -56,7 +57,7 @@ struct StatsView: View {
                     } else {
                         emptyCard
                     }
-                    Color.clear.frame(height: 40)
+                    Color.clear.frame(height: 100)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 6)
@@ -177,30 +178,68 @@ struct StatsView: View {
         .glassCard(28)
     }
 
+    private var cumulative: [DayVal] {
+        let upto = isCurrentMonth ? Calendar.current.component(.day, from: Date()) : daily.count
+        var run = 0
+        return daily.prefix(upto).map { d -> DayVal in
+            run += d.cents
+            return DayVal(id: d.id, cents: run)
+        }
+    }
+
+    private var monthEnd: Date {
+        let n = Calendar.current.range(of: .day, in: .month, for: month)?.count ?? 30
+        return Calendar.current.date(byAdding: .day, value: n - 1, to: month) ?? month
+    }
+
     private var trendCard: some View {
-        let maxDay = daily.max { $0.cents < $1.cents }
+        let showBudget = !income && budgetYuan > 0
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                title("每日走势")
+                title("累计走势")
                 Spacer()
-                if let m = maxDay, m.cents > 0 {
-                    Text("最高 \(Calendar.current.component(.day, from: m.id))日 ¥\(Money.str(m.cents))")
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundStyle(Theme.sub)
+                if showBudget {
+                    let used = Double(total) / Double(budgetYuan * 100)
+                    Text(String(format: "已用预算 %.0f%%", used * 100))
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(used > 1 ? Theme.warn : Theme.sub)
                         .monospacedDigit()
                 }
             }
-            Chart(daily) { d in
-                BarMark(x: .value("日期", d.id, unit: .day),
-                        y: .value("金额", Double(d.cents) / 100.0))
-                    .cornerRadius(3)
-                    .foregroundStyle(
-                        LinearGradient(colors: [tint, tint.opacity(0.45)], startPoint: .top, endPoint: .bottom)
-                    )
+            Chart {
+                ForEach(cumulative) { d in
+                    AreaMark(x: .value("日期", d.id, unit: .day),
+                             y: .value("累计", Double(d.cents) / 100.0))
+                        .interpolationMethod(.monotone)
+                        .foregroundStyle(LinearGradient(colors: [tint.opacity(0.32), tint.opacity(0.02)],
+                                                        startPoint: .top, endPoint: .bottom))
+                    LineMark(x: .value("日期", d.id, unit: .day),
+                             y: .value("累计", Double(d.cents) / 100.0))
+                        .interpolationMethod(.monotone)
+                        .foregroundStyle(tint)
+                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                }
+                if let last = cumulative.last {
+                    PointMark(x: .value("日期", last.id, unit: .day),
+                              y: .value("累计", Double(last.cents) / 100.0))
+                        .symbolSize(70)
+                        .foregroundStyle(tint)
+                }
+                if showBudget {
+                    RuleMark(y: .value("预算", Double(budgetYuan)))
+                        .foregroundStyle(Theme.warn.opacity(0.55))
+                        .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
+                        .annotation(position: .top, alignment: .leading) {
+                            Text("预算 ¥\(budgetYuan)")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(Theme.warn.opacity(0.8))
+                        }
+                }
             }
+            .chartXScale(domain: month...monthEnd)
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day, count: 7)) { _ in
-                    AxisValueLabel(format: .dateTime.day(), centered: true)
+                    AxisValueLabel(format: .dateTime.day())
                         .foregroundStyle(Theme.faint)
                 }
             }
@@ -210,7 +249,7 @@ struct StatsView: View {
                     AxisValueLabel().foregroundStyle(Theme.faint)
                 }
             }
-            .frame(height: 170)
+            .frame(height: 180)
         }
         .padding(20)
         .glassCard(28)

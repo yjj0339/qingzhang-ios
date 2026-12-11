@@ -3,7 +3,6 @@ import SwiftData
 
 struct HomeView: View {
     @Query(sort: \Entry.date, order: .reverse) private var entries: [Entry]
-    @Binding var showAdd: Bool
     @State private var editing: Entry?
     @AppStorage("budgetYuan") private var budgetYuan: Int = 5000
     @Environment(\.modelContext) private var ctx
@@ -25,7 +24,7 @@ struct HomeView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
+        ZStack {
             FlowBackground()
             ScrollView {
                 VStack(spacing: 16) {
@@ -42,16 +41,12 @@ struct HomeView: View {
                             }
                         }
                     }
-                    Color.clear.frame(height: 90)
+                    Color.clear.frame(height: 100)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 6)
             }
             .scrollIndicators(.hidden)
-
-            AddButton { showAdd = true }
-                .padding(.trailing, 22)
-                .padding(.bottom, 18)
         }
         .sheet(item: $editing) { e in
             AddEntryView(editing: e)

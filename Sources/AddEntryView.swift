@@ -169,7 +169,7 @@ struct AddEntryView: View {
 
     private var noteRow: some View {
         HStack(spacing: 10) {
-            Image(systemName: "text.cursor")
+            Image(systemName: "square.and.pencil")
                 .foregroundStyle(Theme.faint)
             TextField("添加备注", text: $note)
                 .font(.system(size: 15))
