@@ -1,0 +1,185 @@
+[
+ {
+  "file": "wx_detail_meituan.png",
+  "items": [
+   {
+    "cents": 3500,
+    "income": false,
+    "merchant": "美团",
+    "date": "2026-12-10 12:31",
+    "cat": "food"
+   }
+  ]
+ },
+ {
+  "file": "wx_success_luckin.png",
+  "items": [
+   {
+    "cents": 1990,
+    "income": false,
+    "merchant": "瑞幸咖啡",
+    "date": "2026-12-11 21:00",
+    "cat": "drink"
+   }
+  ]
+ },
+ {
+  "file": "wx_detail_qr.png",
+  "items": [
+   {
+    "cents": 2800,
+    "income": false,
+    "merchant": "李记面馆",
+    "date": "2026-12-09 19:05",
+    "cat": "food"
+   }
+  ]
+ },
+ {
+  "file": "wx_redpacket.png",
+  "items": [
+   {
+    "cents": 8800,
+    "income": true,
+    "merchant": "张三",
+    "date": "2026-12-08 20:00",
+    "cat": "redpack"
+   }
+  ]
+ },
+ {
+  "file": "wx_transfer_out.png",
+  "items": [
+   {
+    "cents": 20000,
+    "income": false,
+    "date": "2026-12-07 10:22"
+   }
+  ]
+ },
+ {
+  "file": "wx_list.png",
+  "items": [
+   {
+    "cents": 2350,
+    "income": false,
+    "merchant": "滴滴",
+    "date": "2026-12-11 08:42",
+    "cat": "traffic"
+   },
+   {
+    "cents": 2800,
+    "income": false,
+    "merchant": "李记面馆",
+    "date": "2026-12-10 19:05",
+    "cat": "food"
+   },
+   {
+    "cents": 3500,
+    "income": false,
+    "merchant": "美团",
+    "date": "2026-12-10 12:31",
+    "cat": "food"
+   },
+   {
+    "cents": 8800,
+    "income": true,
+    "merchant": "张三",
+    "date": "2026-12-08 20:00",
+    "cat": "redpack"
+   }
+  ]
+ },
+ {
+  "file": "ali_detail_hema.png",
+  "items": [
+   {
+    "cents": 12860,
+    "income": false,
+    "merchant": "盒马",
+    "date": "2026-12-09 18:22",
+    "cat": "daily"
+   }
+  ]
+ },
+ {
+  "file": "ali_success.png",
+  "items": [
+   {
+    "cents": 4500,
+    "income": false,
+    "merchant": "全家",
+    "date": "2026-12-11 21:00",
+    "cat": "food"
+   }
+  ]
+ },
+ {
+  "file": "ali_list.png",
+  "items": [
+   {
+    "cents": 150,
+    "income": false,
+    "merchant": "哈啰",
+    "date": "2026-12-11 08:10",
+    "cat": "traffic"
+   },
+   {
+    "cents": 12860,
+    "income": false,
+    "merchant": "盒马",
+    "date": "2026-12-09 18:22",
+    "cat": "daily"
+   },
+   {
+    "cents": 86,
+    "income": true,
+    "date": "2026-12-09 05:12",
+    "cat": "invest"
+   },
+   {
+    "cents": 5000,
+    "income": false,
+    "merchant": "中国移动",
+    "date": "2026-12-08 10:00",
+    "cat": "phone"
+   }
+  ]
+ },
+ {
+  "file": "ali_refund.png",
+  "items": [
+   {
+    "cents": 3500,
+    "income": true,
+    "merchant": "美团",
+    "date": "2026-12-10 15:00",
+    "cat": "refund"
+   }
+  ]
+ },
+ {
+  "file": "meituan_order.png",
+  "items": [
+   {
+    "cents": 850,
+    "income": false,
+    "merchant": "蜜雪冰城",
+    "date": "2026-12-11 11:48",
+    "cat": "drink"
+   }
+  ]
+ },
+ {
+  "file": "bank_sms.png",
+  "items": [
+   {
+    "cents": 1990,
+    "income": false,
+    "merchant": "瑞幸咖啡",
+    "date": "2026-12-11 12:30",
+    "cat": "drink"
+   }
+  ]
+ }
+]

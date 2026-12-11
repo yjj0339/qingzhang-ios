@@ -286,8 +286,25 @@ struct WorkbenchView: View {
             }
             .buttonStyle(.plain)
             if habits.isEmpty {
-                Text("还没有习惯，点进去添加一个")
-                    .font(.system(size: 13)).foregroundStyle(Theme.faint)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("点一下加入常用习惯，或者直接说「喝了一杯水」")
+                        .font(.system(size: 12)).foregroundStyle(Theme.faint)
+                    HStack(spacing: 8) {
+                        ForEach([("喝水", "drop.fill"), ("运动", "figure.run"), ("阅读", "book.fill"), ("早睡", "moon.fill")], id: \.0) { h in
+                            Button {
+                                ctx.insert(Habit(name: h.0, symbol: h.1, colorIndex: habits.count, order: habits.count))
+                                try? ctx.save()
+                            } label: {
+                                Label(h.0, systemImage: h.1)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(Color(red: 1.0, green: 0.47, blue: 0.63))
+                                    .padding(.horizontal, 10).padding(.vertical, 7)
+                                    .background(Capsule().fill(Color(red: 1.0, green: 0.47, blue: 0.63).opacity(0.12)))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             } else {
                 HStack(spacing: 0) {
                     ForEach(habits.prefix(5)) { h in

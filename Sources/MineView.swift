@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UniformTypeIdentifiers
 
 struct MineView: View {
     @Query(sort: \Entry.date, order: .reverse) private var entries: [Entry]
@@ -8,6 +9,9 @@ struct MineView: View {
     @AppStorage("faceLock") private var faceLock = false
     @State private var budgetText = ""
     @State private var confirmClear = false
+    @State private var backupURL: URL? = nil
+    @State private var importing = false
+    @State private var restoreMsg: String? = nil
     @FocusState private var budgetFocused: Bool
 
     private var days: Int { Set(entries.map { $0.date.startOfDay }).count }
@@ -29,6 +33,24 @@ struct MineView: View {
                         toggleRow
                     }
                     section {
+                        if let u = backupURL {
+                            ShareLink(item: u, preview: SharePreview(u.lastPathComponent)) {
+                                row(icon: "externaldrive.fill.badge.checkmark", color: Color(red: 0.13, green: 0.65, blue: 0.55),
+                                    title: "备份全部数据", detail: "存到“文件”、微信或电脑，换手机也能恢复")
+                            }
+                            .buttonStyle(.plain)
+                            divider
+                        }
+                        Button { importing = true } label: {
+                            row(icon: "arrow.counterclockwise.circle.fill", color: Theme.accent, title: "从备份恢复",
+                                detail: "选一个晴账备份文件，已有的不会重复")
+                        }
+                        .buttonStyle(.plain)
+                        divider
+                        row(icon: "clock.arrow.circlepath", color: Color(red: 0.63, green: 0.47, blue: 1.0), title: "每天自动备份",
+                            detail: autoBackupText, showChevron: false)
+                    }
+                    section {
                         ShareLink(item: csvURL(), preview: SharePreview("晴账导出.csv")) {
                             row(icon: "square.and.arrow.up", color: Theme.accent, title: "导出账单", detail: "CSV 表格，可用 Excel / WPS 打开")
                         }
@@ -39,7 +61,7 @@ struct MineView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Text("晴账 2.0 · 账本数据只保存在这台 iPhone 上")
+                    Text("晴账 3.0 · 所有数据只存在这台 iPhone 上，不联网也能用")
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.faint)
                         .padding(.top, 6)
@@ -51,7 +73,25 @@ struct MineView: View {
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
         }
-        .onAppear { budgetText = budgetYuan > 0 ? "\(budgetYuan)" : "" }
+        .onAppear {
+            budgetText = budgetYuan > 0 ? "\(budgetYuan)" : ""
+            backupURL = Backup.exportFile(ctx)
+        }
+        .onChange(of: entries.count) { _, _ in backupURL = Backup.exportFile(ctx) }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            guard case .success(let url) = result else { return }
+            let ok = url.startAccessingSecurityScopedResource()
+            defer { if ok { url.stopAccessingSecurityScopedResource() } }
+            if let data = try? Data(contentsOf: url), let f = Backup.decode(data) {
+                let n = Backup.restore(f, into: ctx)
+                restoreMsg = n > 0 ? "恢复好了，新增 \(n) 条记录" : "备份里的记录手机上都有了，没有新增"
+            } else {
+                restoreMsg = "这个文件不是晴账备份"
+            }
+        }
+        .alert(restoreMsg ?? "", isPresented: Binding(get: { restoreMsg != nil }, set: { if !$0 { restoreMsg = nil } })) {
+            Button("好", role: .cancel) {}
+        }
         .confirmationDialog("确定清空全部 \(entries.count) 笔账单吗？清空后无法恢复。",
                             isPresented: $confirmClear, titleVisibility: .visible) {
             Button("清空", role: .destructive) {
@@ -288,6 +328,12 @@ struct MineView: View {
             .foregroundStyle(color)
             .frame(width: 34, height: 34)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(color.opacity(0.14)))
+    }
+
+    private var autoBackupText: String {
+        let where_ = "在“文件 › 我的 iPhone › 晴账”里"
+        if let d = Backup.lastAutoBackup { return where_ + " · 上次 " + Fmt.make("M月d日 HH:mm").string(from: d) }
+        return where_ + " · 记了第一笔后开始"
     }
 
     private func csvURL() -> URL {

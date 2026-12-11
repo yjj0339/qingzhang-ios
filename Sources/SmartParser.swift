@@ -332,8 +332,26 @@ enum SmartParser {
         return out.filter { !$0.isEmpty }
     }
 
+    /// 语音识别常见的同音错字（“三十快”→“三十块”，“瑞星”→“瑞幸”…）
+    static let asrFixes: [(String, String)] = [
+        ("瑞星", "瑞幸"), ("瑞心", "瑞幸"), ("肯德鸡", "肯德基"), ("麦当老", "麦当劳"), ("饿了吗", "饿了么"), ("饿了嘛", "饿了么"),
+        ("拿贴", "拿铁"), ("星巴哥", "星巴克"), ("蜜雪冰成", "蜜雪冰城"), ("美团外买", "美团外卖"), ("外买", "外卖"),
+        ("到帐", "到账"), ("转帐", "转账"), ("记帐", "记账"), ("打的", "打车"), ("滴滴打的", "滴滴打车"),
+        ("话废", "话费"), ("房祖", "房租"), ("工姿", "工资"), ("公资", "工资"), ("块前", "块钱"), ("快钱", "块钱")
+    ]
+    static func fixASR(_ s: String) -> String {
+        var t = s
+        for (a, b) in asrFixes { t = t.replacingOccurrences(of: a, with: b) }
+        // 数字后面的“快/圆/原”其实是“块/元”
+        t = t.replacingOccurrences(of: "([0-9一二三四五六七八九十两百千万])[快筷]", with: "$1块", options: .regularExpression)
+        t = t.replacingOccurrences(of: "([0-9一二三四五六七八九十两百千万])[圆原园]", with: "$1元", options: .regularExpression)
+        // “大车18” → “打车18”
+        t = t.replacingOccurrences(of: "大车(?=[0-9一二三四五六七八九十两])", with: "打车", options: .regularExpression)
+        return t
+    }
+
     static func parse(_ raw: String, base: Date = Date()) -> [ParsedItem] {
-        let text = normalizeNumbers(raw)
+        let text = normalizeNumbers(fixASR(raw))
         var items: [ParsedItem] = []
         var lastDate: (date: Date, hasTime: Bool, found: Bool)? = nil
         for clause in splitClauses(text) {

@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import SwiftData
 import PhotosUI
+import Photos
 
 /// AI 速记：说一句话 / 选几张截图 → 自动拆成账单、待办、打卡… → 确认保存
 struct CaptureView: View {
@@ -19,6 +20,12 @@ struct CaptureView: View {
     @State private var savedCount = 0
     @State private var toast: String? = nil
     @State private var hintIndex = 0
+    @State private var lastBatch: Set<UUID> = []      // 上一句话识别出来的条目（改文字后整批替换）
+    @State private var editingVoice = false
+    @State private var ocrRaw = ""
+    @State private var showRaw = false
+    @State private var editingItem: ParsedItem? = nil
+    @Query private var habitsQ: [Habit]
     @FocusState private var typingFocused: Bool
 
     private let hints = [
@@ -72,9 +79,19 @@ struct CaptureView: View {
         .presentationDragIndicator(.visible)
         .sensoryFeedback(.success, trigger: savedCount)
         .sensoryFeedback(.impact(weight: .light), trigger: voice.isRecording)
-        .onChange(of: voice.isRecording) { _, rec in
-            if !rec && !voice.text.isEmpty { handleText(voice.text) }
+        .onChange(of: voice.finalTick) { _, _ in
+            if !voice.finalText.isEmpty { handleText(voice.finalText, replaceLast: false) }
         }
+        .onAppear {
+            voice.vocabulary = habitsQ.map { $0.name } + Array(MerchantMemory.all.keys.prefix(60))
+            voice.warmUp()
+        }
+        .sheet(item: $editingItem) { it in
+            EditParsedSheet(item: it) { updated in
+                if let i = items.firstIndex(where: { $0.id == updated.id }) { items[i] = updated }
+            }
+        }
+        .sheet(isPresented: $showRaw) { RawTextSheet(text: ocrRaw) }
         .onChange(of: picks) { _, newPicks in
             if !newPicks.isEmpty { scanPicks(newPicks) }
         }
@@ -128,9 +145,9 @@ struct CaptureView: View {
                         .foregroundStyle(Theme.ink)
                         .focused($typingFocused)
                         .submitLabel(.done)
-                        .onSubmit { handleText(typed); typed = "" }
+                        .onSubmit { submitTyped() }
                     Button {
-                        handleText(typed); typed = ""
+                        submitTyped()
                     } label: {
                         Image(systemName: "arrow.up.circle.fill")
                             .font(.system(size: 28))
@@ -138,12 +155,36 @@ struct CaptureView: View {
                     }
                     .disabled(typed.isEmpty)
                 }
+            } else if voice.preparing {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("正在准备本机语音模型（第一次需要联网下载一下）…")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Theme.sub)
+                }
             } else if voice.isRecording || !voice.text.isEmpty {
                 Text(voice.text.isEmpty ? "正在听…" : voice.text)
                     .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(voice.text.isEmpty ? Theme.faint : Theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .animation(.easeOut(duration: 0.15), value: voice.text)
+                if !voice.isRecording && !voice.text.isEmpty {
+                    HStack(spacing: 14) {
+                        Button {
+                            typed = voice.text
+                            editingVoice = true
+                            showTyping = true
+                            typingFocused = true
+                        } label: {
+                            Label("听错了？改文字", systemImage: "pencil")
+                        }
+                        if !voice.engineName.isEmpty {
+                            Text(voice.engineName).foregroundStyle(Theme.faint)
+                        }
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.accent)
+                }
             } else {
                 Text("点下面的麦克风，说一句话就行")
                     .font(.system(size: 17, weight: .medium))
@@ -210,8 +251,17 @@ struct CaptureView: View {
                 Text("识别到 \(items.count) 条")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.ink)
+                Text("点一条可以修改")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.faint)
                 Spacer()
-                Button("清空") { withAnimation { items.removeAll(); voice.text = "" } }
+                if !ocrRaw.isEmpty {
+                    Button("识别原文") { showRaw = true }
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.trailing, 8)
+                }
+                Button("清空") { withAnimation { items.removeAll(); voice.text = ""; ocrRaw = "" } }
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.sub)
             }
@@ -222,6 +272,7 @@ struct CaptureView: View {
                         ParsedCard(item: $it) {
                             withAnimation(.snappy) { items.removeAll { $0.id == it.id } }
                         }
+                        .onTapGesture { editingItem = it }
                         .transition(.asymmetric(insertion: .scale(scale: 0.92).combined(with: .opacity), removal: .opacity))
                     }
                 }
@@ -246,7 +297,7 @@ struct CaptureView: View {
 
     private var bottomControls: some View {
         HStack(alignment: .center) {
-            PhotosPicker(selection: $picks, maxSelectionCount: 9, matching: .screenshots) {
+            PhotosPicker(selection: $picks, maxSelectionCount: 9, matching: .images, photoLibrary: .shared()) {
                 sideButton("photo.on.rectangle.angled", "截图记账")
             }
             Spacer()
@@ -278,11 +329,37 @@ struct CaptureView: View {
 
     // MARK: 逻辑
 
-    private func handleText(_ text: String) {
+    private func submitTyped() {
+        let t = typed
+        typed = ""
+        if editingVoice {
+            editingVoice = false
+            voice.text = t
+            handleText(t, replaceLast: true)
+        } else {
+            handleText(t, replaceLast: false)
+        }
+    }
+
+    /// 用你以前改过的分类
+    private func applyMemory(_ list: [ParsedItem]) -> [ParsedItem] {
+        list.map { x in
+            var it = x
+            if it.kind == .expense || it.kind == .income, let c = MerchantMemory.lookup(it.title),
+               Cats.list(income: it.kind == .income).contains(where: { $0.id == c }) { it.category = c }
+            return it
+        }
+    }
+
+    private func handleText(_ text: String, replaceLast: Bool) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        let quick = SmartParser.parse(t)
-        withAnimation(.snappy) { items += quick }
+        let quick = applyMemory(SmartParser.parse(t))
+        withAnimation(.snappy) {
+            if replaceLast { items.removeAll { lastBatch.contains($0.id) } }
+            items += quick
+        }
+        lastBatch = Set(quick.map { $0.id })
         guard AI.available else { return }
         refining = true
         let quickIDs = Set(quick.map { $0.id })
@@ -293,7 +370,9 @@ struct CaptureView: View {
                 if let r = refined, !r.isEmpty {
                     withAnimation(.snappy) {
                         items.removeAll { quickIDs.contains($0.id) }
-                        items += r.map { var x = $0; x.source = "voice"; return x }
+                        let refinedItems = applyMemory(r.map { var x = $0; x.source = "voice"; return x })
+                        items += refinedItems
+                        lastBatch = Set(refinedItems.map { $0.id })
                     }
                 }
             }
@@ -304,14 +383,24 @@ struct CaptureView: View {
         scanning = true
         Task {
             var found: [ParsedItem] = []
+            var raws: [String] = []
             for p in list {
                 if let data = try? await p.loadTransferable(type: Data.self), let img = UIImage(data: data) {
-                    found += await BillScanner.scan(img)
+                    // 用截图拍下的时间当付款时间（页面上没写时间时）
+                    var shotDate = Date()
+                    if let id = p.itemIdentifier,
+                       let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject,
+                       let d = asset.creationDate { shotDate = d }
+                    let r = await BillScanner.scanDetailed(img, date: shotDate)
+                    found += r.items
+                    raws.append(r.raw)
                 }
             }
+            found = BillScanner.dedupe(found)
             await MainActor.run {
                 scanning = false
                 picks = []
+                ocrRaw = raws.joined(separator: "\n\n———— 下一张 ————\n\n")
                 withAnimation(.snappy) { items += found }
                 if found.isEmpty { voice.errorText = "截图里没找到支付金额，换一张账单详情页试试" }
             }
@@ -439,7 +528,10 @@ struct ParsedCard: View {
         .contextMenu {
             if item.kind == .expense || item.kind == .income {
                 ForEach(Cats.list(income: item.kind == .income)) { c in
-                    Button { item.category = c.id } label: { Label(c.name, systemImage: c.symbol) }
+                    Button {
+                        item.category = c.id
+                        MerchantMemory.remember(item.merchant.isEmpty ? item.title : item.merchant, c.id)
+                    } label: { Label(c.name, systemImage: c.symbol) }
                 }
             }
         }
@@ -465,6 +557,166 @@ struct ParsedCard: View {
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
                 .background(Capsule().fill(color.opacity(0.14)))
+        }
+    }
+}
+
+/// 点一条识别结果 → 改金额、名称、分类、时间。改过的分类会被记住。
+struct EditParsedSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var item: ParsedItem
+    @State private var amountText: String
+    private let original: ParsedItem
+    let onSave: (ParsedItem) -> Void
+
+    init(item: ParsedItem, onSave: @escaping (ParsedItem) -> Void) {
+        _item = State(initialValue: item)
+        _amountText = State(initialValue: item.cents > 0 ? Money.plain(item.cents) : "")
+        original = item
+        self.onSave = onSave
+    }
+
+    private var isMoney: Bool { item.kind == .expense || item.kind == .income }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                FlowBackground()
+                ScrollView {
+                    VStack(spacing: 14) {
+                        ScrollView(.horizontal) {
+                            HStack(spacing: 8) {
+                                ForEach(ItemKind.allCases, id: \.self) { k in
+                                    Button {
+                                        item.kind = k
+                                        if (k == .expense || k == .income) && !Cats.list(income: k == .income).contains(where: { $0.id == item.category }) {
+                                            item.category = SmartParser.category(for: item.title, income: k == .income)
+                                        }
+                                    } label: {
+                                        Label(k.label, systemImage: k.symbol)
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(item.kind == k ? .white : Theme.ink)
+                                            .padding(.horizontal, 12).padding(.vertical, 8)
+                                            .background(Capsule().fill(item.kind == k ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Color.white.opacity(0.7))))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        .scrollIndicators(.hidden)
+
+                        VStack(spacing: 0) {
+                            row("名称") {
+                                TextField(isMoney ? "商家或用途" : "内容", text: $item.title)
+                                    .multilineTextAlignment(.trailing)
+                            }
+                            if isMoney {
+                                Divider().padding(.leading, 16)
+                                row("金额") {
+                                    TextField("0.00", text: $amountText)
+                                        .keyboardType(.decimalPad)
+                                        .multilineTextAlignment(.trailing)
+                                        .font(Theme.money(20))
+                                }
+                            }
+                            if item.kind == .habit {
+                                Divider().padding(.leading, 16)
+                                row("次数") { Stepper("\(item.count) 次", value: $item.count, in: 1...99) }
+                            }
+                            if item.kind == .focus {
+                                Divider().padding(.leading, 16)
+                                row("时长") { Stepper("\(item.minutes) 分钟", value: $item.minutes, in: 1...600, step: 5) }
+                            }
+                            Divider().padding(.leading, 16)
+                            row("时间") {
+                                DatePicker("", selection: $item.date,
+                                           displayedComponents: item.kind == .countdown ? [.date] : [.date, .hourAndMinute])
+                                    .labelsHidden()
+                            }
+                        }
+                        .glassCard(22)
+
+                        if isMoney {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 12) {
+                                ForEach(Cats.list(income: item.kind == .income)) { c in
+                                    Button { item.category = c.id } label: {
+                                        VStack(spacing: 5) {
+                                            CatIcon(cat: c, size: 42)
+                                                .overlay(Circle().stroke(c.color, lineWidth: item.category == c.id ? 2.5 : 0).padding(-3))
+                                            Text(c.name)
+                                                .font(.system(size: 11, weight: item.category == c.id ? .bold : .regular))
+                                                .foregroundStyle(item.category == c.id ? Theme.ink : Theme.sub)
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(16)
+                            .glassCard(22)
+                            Text("改过的分类会记住，下次同一家自动用这个分类")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.faint)
+                        }
+                    }
+                    .padding(16)
+                }
+            }
+            .navigationTitle("修改这一条")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("好") { save() }.fontWeight(.semibold) }
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    private func row<V: View>(_ title: String, @ViewBuilder _ content: () -> V) -> some View {
+        HStack {
+            Text(title).font(.system(size: 15)).foregroundStyle(Theme.sub)
+            Spacer(minLength: 12)
+            content()
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 50)
+    }
+
+    private func save() {
+        var it = item
+        if isMoney, let c = Money.parseCents(amountText.trimmingCharacters(in: .whitespaces)), c > 0 { it.cents = c }
+        if it.date != original.date { it.hasTime = true }
+        if isMoney && (it.category != original.category || it.title != original.title) {
+            MerchantMemory.remember(it.title, it.category)
+            if !original.merchant.isEmpty { MerchantMemory.remember(original.merchant, it.category) }
+        }
+        if it.title != original.title { it.merchant = it.title }
+        onSave(it)
+        dismiss()
+    }
+}
+
+/// 截图识别出来的原文，识别不准时可以看看哪里认错了
+struct RawTextSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let text: String
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Text(text.isEmpty ? "（没有识别到文字）" : text)
+                    .font(.system(size: 14, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+            }
+            .navigationTitle("截图识别原文")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("好") { dismiss() } }
+                ToolbarItem(placement: .topBarLeading) {
+                    ShareLink(item: text) { Image(systemName: "square.and.arrow.up") }
+                }
+            }
         }
     }
 }

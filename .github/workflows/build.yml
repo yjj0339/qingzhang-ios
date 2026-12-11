@@ -14,6 +14,10 @@ jobs:
         continue-on-error: true
         run: |
           swiftc -O -o /tmp/pt Sources/SmartParser.swift tools/parsertest/stub.swift tools/parsertest/main.swift && /tmp/pt
+      - name: Screenshot OCR test
+        continue-on-error: true
+        run: |
+          swiftc -O -o /tmp/bt Sources/BillParser.swift Sources/SmartParser.swift tools/parsertest/stub.swift tools/billtest/main.swift && /tmp/bt tools/billtest/fixtures
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
@@ -64,6 +68,18 @@ jobs:
           shoot 3-mine -tab 3
           shoot 4-capture -tab 0 -capture
           shoot 5-add -tab 1 -showAdd
+          # 第一次打开（没有任何数据）的样子
+          plain() {
+            name=$1; shift
+            xcrun simctl terminate "$UDID" com.yjj.qingzhang 2>/dev/null
+            xcrun simctl launch "$UDID" com.yjj.qingzhang "$@"
+            sleep 7
+            xcrun simctl io "$UDID" screenshot "shots/$name.png"
+          }
+          plain 6-empty-workbench -tab 0
+          plain 7-empty-ledger -tab 1
+          plain 8-empty-report -tab 2
+          plain 9-empty-mine -tab 3
           ls -la shots
       - uses: actions/upload-artifact@v4
         with:

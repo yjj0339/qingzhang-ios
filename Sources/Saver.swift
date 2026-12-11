@@ -6,6 +6,7 @@ enum Saver {
     @discardableResult
     static func save(_ items: [ParsedItem], ctx: ModelContext) -> (saved: Int, skipped: Int) {
         var saved = 0, skipped = 0
+        var insertedMoney: [(Int, Bool, Date)] = []
         let existingFP: Set<String> = {
             let d = FetchDescriptor<Entry>(predicate: #Predicate { $0.fingerprint != "" })
             return Set(((try? ctx.fetch(d)) ?? []).map { $0.fingerprint })
@@ -14,6 +15,8 @@ enum Saver {
             switch it.kind {
             case .expense, .income:
                 if !it.fingerprint.isEmpty && existingFP.contains(it.fingerprint) { skipped += 1; continue }
+                if it.source == "screenshot" && isNearDuplicate(it, ctx: ctx, batch: insertedMoney) { skipped += 1; continue }
+                insertedMoney.append((it.cents, it.kind == .income, it.date))
                 let cat = Cats.get(it.category)
                 let note = it.title == cat.name ? "" : it.title
                 ctx.insert(Entry(cents: it.cents, isIncome: it.kind == .income, category: it.category,
@@ -40,6 +43,22 @@ enum Saver {
         }
         try? ctx.save()
         return (saved, skipped)
+    }
+
+    /// 截图记的这笔，是不是之前已经记过了（截过别的页面、或者先用语音记了）
+    static func isNearDuplicate(_ it: ParsedItem, ctx: ModelContext, batch: [(Int, Bool, Date)]) -> Bool {
+        let income = it.kind == .income
+        if batch.contains(where: { $0.0 == it.cents && $0.1 == income && abs($0.2.timeIntervalSince(it.date)) < 600 }) { return true }
+        guard it.hasTime else { return false }
+        let c = it.cents
+        let lo = it.date.addingTimeInterval(-3 * 3600), hi = it.date.addingTimeInterval(3 * 3600)
+        let d = FetchDescriptor<Entry>(predicate: #Predicate { $0.cents == c && $0.date >= lo && $0.date <= hi })
+        let near = ((try? ctx.fetch(d)) ?? []).filter { $0.isIncome == income }
+        return near.contains { e in
+            let gap = abs(e.date.timeIntervalSince(it.date))
+            // 截图对截图：10 分钟内同金额；截图对语音/手记：3 小时内同金额
+            return e.source == "screenshot" ? gap < 600 : gap < 3 * 3600
+        }
     }
 
     static func findOrCreateHabit(_ name: String, ctx: ModelContext) -> Habit {

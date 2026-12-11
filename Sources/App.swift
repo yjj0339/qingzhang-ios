@@ -8,7 +8,7 @@ struct QingZhangApp: App {
 
     init() {
         let ctx = SharedStore.container.mainContext
-        if Launch.demo { Demo.seed(ctx) } else { Saver.seedHabitsIfNeeded(ctx: ctx) }
+        if Launch.demo { Demo.seed(ctx) }
     }
 
     var body: some Scene {
@@ -75,7 +75,10 @@ struct RootView: View {
             watcher.scan()
         }
         .onChange(of: phase) { _, p in
-            if p == .background && faceLock { locked = true }
+            if p == .background {
+                if faceLock { locked = true }
+                Backup.autoBackupIfNeeded(SharedStore.container.mainContext)
+            }
             if p == .active {
                 if locked { unlock() }
                 watcher.scan()
