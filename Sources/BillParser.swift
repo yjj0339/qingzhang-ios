@@ -296,8 +296,8 @@ enum BillParser {
         var merchant = ""
         var titleLine = ""
         // 金额正上方最近的一行，就是微信/支付宝详情页顶上的商家名
-        let above = lines.filter { $0.maxY <= big.line.y + 0.01 && big.line.y - $0.maxY < 0.16 && !isNoise($0.text)
-            && !payeeLabels.contains(where: { l in $0.text.hasPrefix(l) }) }
+        let above = lines.filter { ln in ln.maxY <= big.line.y + 0.01 && big.line.y - ln.maxY < 0.16 && !isNoise(ln.text)
+            && !payeeLabels.contains(where: { ln.text.hasPrefix($0) }) }
             .sorted { $0.maxY > $1.maxY }
         if let a = above.first { titleLine = a.text; merchant = cleanMerchant(a.text) }
         if merchant.isEmpty || merchant.count < 2, let v = valueFor(payeeLabels, lines) { merchant = cleanMerchant(v) }
