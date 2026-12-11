@@ -68,6 +68,10 @@ jobs:
           shoot 3-mine -tab 3
           shoot 4-capture -tab 0 -capture
           shoot 5-add -tab 1 -showAdd
+          shoot 10-ai-center -tab 3 -aiCenter
+          shoot 11-ai-chat -tab 0 -aiChat
+          shoot 12-ai-picker -tab 3 -aiCenter -aiPicker
+          shoot 13-ai-editor -tab 3 -aiCenter -aiEditor
           # 第一次打开（没有任何数据）的样子
           plain() {
             name=$1; shift

@@ -3,6 +3,13 @@ options:
   bundleIdPrefix: com.yjj
   deploymentTarget:
     iOS: "18.0"
+packages:
+  MLXExamples:
+    url: https://github.com/ml-explore/mlx-swift-examples
+    exactVersion: 2.29.1
+  MLXSwift:
+    url: https://github.com/ml-explore/mlx-swift
+    minorVersion: 0.29.1
 targets:
   QingZhang:
     type: application
@@ -10,10 +17,17 @@ targets:
     sources:
       - Sources
       - Resources
+    dependencies:
+      - package: MLXExamples
+        product: MLXLLM
+      - package: MLXExamples
+        product: MLXLMCommon
+      - package: MLXSwift
+        product: MLX
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yjj.qingzhang
-        MARKETING_VERSION: "3.0"
+        MARKETING_VERSION: "3.1"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
@@ -36,6 +50,10 @@ targets:
         NSFaceIDUsageDescription: 用面容 ID 保护你的账本
         NSMicrophoneUsageDescription: 用麦克风听你说的话，帮你一句话记账、加待办
         NSSpeechRecognitionUsageDescription: 把你说的话转成文字，自动记账和整理
+        NSLocalNetworkUsageDescription: 连接你自己电脑上的大模型（Ollama / LM Studio）
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true
         NSPhotoLibraryUsageDescription: 读取支付截图，自动识别金额和商家帮你记账
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

@@ -5,6 +5,7 @@ import LocalAuthentication
 @main
 struct QingZhangApp: App {
     @StateObject private var watcher = ScreenshotWatcher()
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
         let ctx = SharedStore.container.mainContext
@@ -18,6 +19,13 @@ struct QingZhangApp: App {
                 .preferredColorScheme(.light)
         }
         .modelContainer(SharedStore.container)
+    }
+}
+
+/// 后台下载本地模型完成时，系统会把 App 叫醒
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        LocalLLM.shared.backgroundCompletion = completionHandler
     }
 }
 

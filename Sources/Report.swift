@@ -82,15 +82,28 @@ struct AskCard: View {
     @State private var q = ""
     @State private var answer: String? = nil
     @State private var loading = false
+    @State private var showChat = false
     @FocusState private var focused: Bool
 
     private let samples = ["这个月奶茶花了多少", "上个月交通花了多少", "今天花了多少", "给我一个省钱建议"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("问问晴账", systemImage: "bubble.left.and.text.bubble.right.fill")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Theme.ink)
+            HStack {
+                Label("问问晴账", systemImage: "bubble.left.and.text.bubble.right.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                Spacer()
+                Button { showChat = true } label: {
+                    HStack(spacing: 3) {
+                        Text(answer == nil ? "和 AI 聊" : "接着聊")
+                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                }
+                .buttonStyle(.plain)
+            }
             HStack(spacing: 8) {
                 TextField("比如：这个月奶茶花了多少", text: $q)
                     .font(.system(size: 15))
@@ -138,6 +151,7 @@ struct AskCard: View {
         }
         .padding(20)
         .glassCard(28)
+        .sheet(isPresented: $showChat) { AIChatView() }
         .onChange(of: voice.isRecording) { _, rec in
             if !rec && !voice.text.isEmpty { q = voice.text; ask(voice.text) }
         }

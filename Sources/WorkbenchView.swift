@@ -18,6 +18,9 @@ struct WorkbenchView: View {
 
     @State private var aiText: String? = nil
     @State private var aiLoading = false
+    @State private var showChat = Launch.args.contains("-aiChat")
+    @ObservedObject private var aiStore = AIStore.shared
+    @ObservedObject private var localLLM = LocalLLM.shared
 
     private var today: Date { Date().startOfDay }
     private var todaySpent: Int {
@@ -70,6 +73,7 @@ struct WorkbenchView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $showChat) { AIChatView() }
         }
     }
 
@@ -98,15 +102,18 @@ struct WorkbenchView: View {
                     .foregroundStyle(Theme.ink)
             }
             Spacer()
-            HStack(spacing: 5) {
-                Image(systemName: "sparkles")
-                Text(AI.statusText)
+            Button { showChat = true } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "sparkles")
+                    Text(AI.available ? "问 AI" : AI.statusText)
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
+                .glassCard(16)
             }
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(Theme.accent)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 7)
-            .glassCard(16)
+            .buttonStyle(KeyPress())
         }
         .padding(.top, 4)
     }
@@ -190,6 +197,20 @@ struct WorkbenchView: View {
                     }
                 }
             }
+            Button { showChat = true } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "bubble.left.and.text.bubble.right.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                    Text("和 AI 聊聊你的账本、预算和计划")
+                        .font(.system(size: 13, weight: .medium))
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                }
+                .foregroundStyle(Theme.accent)
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.accent.opacity(0.08)))
+            }
+            .buttonStyle(KeyPress())
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)

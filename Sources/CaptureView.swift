@@ -25,6 +25,8 @@ struct CaptureView: View {
     @State private var ocrRaw = ""
     @State private var showRaw = false
     @State private var editingItem: ParsedItem? = nil
+    @State private var aiScanned = false
+    @ObservedObject private var local = LocalLLM.shared
     @Query private var habitsQ: [Habit]
     @FocusState private var typingFocused: Bool
 
@@ -85,6 +87,7 @@ struct CaptureView: View {
         .onAppear {
             voice.vocabulary = habitsQ.map { $0.name } + Array(MerchantMemory.all.keys.prefix(60))
             voice.warmUp()
+            local.warmUp()
         }
         .sheet(item: $editingItem) { it in
             EditParsedSheet(item: it) { updated in
@@ -196,7 +199,7 @@ struct CaptureView: View {
             if refining || scanning {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text(scanning ? "正在识别截图里的账单…" : "AI 正在精修…")
+                    Text(scanning ? (aiScanned ? "AI 正在读截图…" : "正在识别截图里的账单…") : "AI 正在精修…")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.accent)
                 }
@@ -360,7 +363,7 @@ struct CaptureView: View {
             items += quick
         }
         lastBatch = Set(quick.map { $0.id })
-        guard AI.available else { return }
+        guard !AI.chain(.parse).isEmpty else { return }
         refining = true
         let quickIDs = Set(quick.map { $0.id })
         Task {
@@ -381,6 +384,7 @@ struct CaptureView: View {
 
     private func scanPicks(_ list: [PhotosPickerItem]) {
         scanning = true
+        aiScanned = false
         Task {
             var found: [ParsedItem] = []
             var raws: [String] = []
@@ -392,7 +396,13 @@ struct CaptureView: View {
                        let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject,
                        let d = asset.creationDate { shotDate = d }
                     let r = await BillScanner.scanDetailed(img, date: shotDate)
-                    found += r.items
+                    var got = r.items
+                    // 规则认不出来时，交给大模型再看一遍识别出的文字
+                    if got.isEmpty, !r.raw.isEmpty, let ai = await AI.parseOCR(r.raw, shotDate: shotDate) {
+                        await MainActor.run { aiScanned = true }
+                        got = applyMemory(ai)
+                    }
+                    found += got
                     raws.append(r.raw)
                 }
             }

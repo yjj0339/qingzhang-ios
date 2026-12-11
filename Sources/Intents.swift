@@ -54,7 +54,7 @@ struct QuickNoteIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         var items = SmartParser.parse(text)
-        if AI.available, let r = await AI.parse(text) { items = r }
+        if AI.available, let r = await AI.parse(text, allowLocal: false) { items = r }
         if items.isEmpty { return .result(dialog: "没听懂，换个说法试试") }
         let tagged = items.map { var x = $0; x.source = "shortcut"; return x }
         let r = Saver.save(tagged, ctx: SharedStore.container.mainContext)

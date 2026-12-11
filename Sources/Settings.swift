@@ -4,70 +4,39 @@ import UIKit
 /// 「我的」页：AI 与自动化
 struct AISettingsSection: View {
     @EnvironmentObject private var watcher: ScreenshotWatcher
-    @AppStorage("aiEndpoint") private var endpoint: String = ""
-    @AppStorage("aiModel") private var model: String = ""
-    @State private var key: String = Keychain.get("aiKey") ?? ""
-    @State private var expanded = false
-    @State private var testing = false
-    @State private var testResult: String? = nil
+    @ObservedObject private var store = AIStore.shared
+    @ObservedObject private var local = LocalLLM.shared
+    @State private var showCenter = Launch.args.contains("-aiCenter")
     @State private var showGuide = false
+
+    private var summary: String {
+        var parts: [String] = []
+        if local.isReady { parts.append("本地 " + local.spec.name) }
+        else if local.phase == .downloading { parts.append("本地模型下载中 \(Int(local.progress * 100))%") }
+        if AI.onDeviceAvailable && store.useAppleAI { parts.append("Apple 智能") }
+        let n = store.usableCloud.count
+        if n > 0 { parts.append("云端 \(n) 个") }
+        if store.strategy == .rulesOnly { return "只用内置规则" }
+        return parts.isEmpty ? "还没开启大模型，点这里设置" : parts.joined(separator: " · ")
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            // AI 状态
-            Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+            Button { showCenter = true } label: {
                 HStack(spacing: 14) {
                     iconBox("sparkles", Theme.accent)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("AI 引擎").font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.ink)
-                        Text(AI.statusText).font(.system(size: 12)).foregroundStyle(Theme.faint)
+                        Text(summary).font(.system(size: 12)).foregroundStyle(Theme.faint).lineLimit(1)
                     }
                     Spacer()
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    Image(systemName: "chevron.right")
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.faint)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-
-            if expanded {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(AI.onDeviceAvailable
-                         ? "这台 iPhone 支持本机 Apple 智能，已自动启用（不联网、免费）。也可以再填一个云端模型作为备用。"
-                         : "可以填一个云端大模型的 API Key（比如智谱 GLM-4-Flash 免费版，到 open.bigmodel.cn 注册领取）。不填也能用内置智能解析。")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.sub)
-                        .fixedSize(horizontal: false, vertical: true)
-                    field("API Key", text: $key, secure: true)
-                    field("接口地址（默认智谱）", text: $endpoint, secure: false)
-                    field("模型（默认 glm-4-flash）", text: $model, secure: false)
-                    HStack {
-                        Button {
-                            Keychain.set("aiKey", key.trimmingCharacters(in: .whitespacesAndNewlines))
-                            test()
-                        } label: {
-                            HStack(spacing: 6) {
-                                if testing { ProgressView().controlSize(.mini) }
-                                Text("保存并测试")
-                            }
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 16).padding(.vertical, 9)
-                            .background(Capsule().fill(Theme.accentGradient))
-                        }
-                        .buttonStyle(KeyPress())
-                        if let r = testResult {
-                            Text(r).font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(r.hasPrefix("✓") ? Theme.income : Theme.warn)
-                                .lineLimit(2)
-                        }
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 14)
-                .transition(.opacity)
-            }
 
             divider
             HStack(spacing: 14) {
@@ -104,6 +73,7 @@ struct AISettingsSection: View {
         .padding(.vertical, 4)
         .glassCard(24)
         .sheet(isPresented: $showGuide) { BackTapGuide() }
+        .sheet(isPresented: $showCenter) { AICenterView() }
     }
 
     private var divider: some View {
@@ -118,29 +88,6 @@ struct AISettingsSection: View {
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(color.opacity(0.14)))
     }
 
-    @ViewBuilder
-    private func field(_ title: String, text: Binding<String>, secure: Bool) -> some View {
-        Group {
-            if secure { SecureField(title, text: text) } else { TextField(title, text: text) }
-        }
-        .font(.system(size: 14))
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.6)))
-    }
-
-    private func test() {
-        testing = true
-        testResult = nil
-        Task {
-            let r = await AI.ask(system: "只回答两个字：可以", prompt: "能用吗", timeout: 12)
-            await MainActor.run {
-                testing = false
-                testResult = r == nil ? "✗ 连接失败，检查 Key 和网络" : "✓ 已连接 \(AI.statusText)"
-            }
-        }
-    }
 }
 
 struct BackTapGuide: View {
