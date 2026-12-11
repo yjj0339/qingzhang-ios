@@ -390,7 +390,7 @@ struct ParsedCard: View {
             var s = Cats.get(item.category).name + " · " + Fmt.dayTitle(item.date)
             if item.source == "screenshot" { s += " · 截图" }
             return s
-        case .todo: return Calendar.current.isDateInToday(item.date) && !item.hasTime ? "今天" : df.string(from: item.date)
+        case .todo: return Fmt.due(item.date, hasTime: item.hasTime)
         case .habit: return "打卡 \(item.count) 次 · " + Fmt.dayTitle(item.date)
         case .focus: return "\(item.minutes) 分钟"
         case .countdown: return df.string(from: item.date)

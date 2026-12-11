@@ -476,12 +476,5 @@ struct TodoRow: View {
         .padding(.vertical, 4)
     }
 
-    private func dueText(_ d: Date) -> String {
-        let cal = Calendar.current
-        let hasTime = cal.component(.hour, from: d) != 12 || cal.component(.minute, from: d) != 0
-        let t = hasTime ? " " + Fmt.time.string(from: d) : ""
-        if cal.isDateInToday(d) { return "今天" + t }
-        if cal.isDateInTomorrow(d) { return "明天" + t }
-        return Fmt.make("M月d日 EEE").string(from: d) + t
-    }
+    private func dueText(_ d: Date) -> String { Fmt.due(d) }
 }

@@ -236,6 +236,18 @@ enum Fmt {
     static let time = make("HH:mm")
     static let csv = make("yyyy-MM-dd HH:mm")
 
+    /// 待办时间：今天 15:00 / 明天 / 12月20日 周日（0 点和 12 点视为"没写时间"）
+    static func due(_ d: Date, hasTime: Bool? = nil) -> String {
+        let cal = Calendar.current
+        let h = cal.component(.hour, from: d), m = cal.component(.minute, from: d)
+        let timed = hasTime ?? !((h == 12 || h == 0) && m == 0)
+        let t = timed ? " " + time.string(from: d) : ""
+        if cal.isDateInToday(d) { return "今天" + t }
+        if cal.isDateInTomorrow(d) { return "明天" + t }
+        if let n = cal.dateComponents([.day], from: Date().startOfDay, to: d.startOfDay).day, n == 2 { return "后天" + t }
+        return make("M月d日 EEE").string(from: d) + t
+    }
+
     static func dayTitle(_ d: Date) -> String {
         let cal = Calendar.current
         if cal.isDateInToday(d) { return "今天 · " + make("EEE").string(from: d) }

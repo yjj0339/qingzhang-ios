@@ -202,10 +202,14 @@ enum SmartParser {
 
     static func category(for text: String, income: Bool) -> String {
         let map = income ? incomeMap : keywordMap
-        for (cat, words) in map where words.contains(where: { text.localizedCaseInsensitiveContains($0) }) {
-            return cat
+        // 取命中关键词最长的分类（"给猫买猫粮"：猫粮 > 买），一样长取靠前的
+        var best: (cat: String, len: Int)? = nil
+        for (cat, words) in map {
+            for w in words where text.localizedCaseInsensitiveContains(w) {
+                if best == nil || w.count > best!.len { best = (cat, w.count) }
+            }
         }
-        return income ? "otherin" : "other"
+        return best?.cat ?? (income ? "otherin" : "other")
     }
 
     // MARK: 日期
@@ -351,6 +355,7 @@ enum SmartParser {
             "[¥￥]?\\d+(\\.\\d+)?\\s*(块钱|块|元|毛|角|杯|次|组|页|公里|km|分钟|个小时|小时)?\\d?"
         ]
         for p in patterns { t = t.replacingOccurrences(of: p, with: "", options: .regularExpression) }
+        t = t.replacingOccurrences(of: "^(给|帮|替)[^买]{1,4}买", with: "买", options: .regularExpression)
         let junk = ["提醒我", "记得", "别忘了", "不要忘了", "帮我记", "记一下", "记一笔", "大后天", "后天", "明天", "今天", "昨天", "前天",
                     "今早", "今晚", "明早", "明晚", "昨晚", "花了", "付了", "用了", "消费了", "一共", "总共", "打卡", "待办", "倒数日", "倒数", "倒计时",
                     "上午", "下午", "晚上", "中午", "早上", "傍晚"]
@@ -382,7 +387,7 @@ enum SmartParser {
             if let hw = matchHabit(c),
                c.contains("打卡") || c.contains("了") || c.contains("完") || c.contains("喝") || c.contains("过") {
                 var count = 1
-                if let m = try? NSRegularExpression(pattern: "(\\d+)\\s*(杯|次|组|页|公里|km)").firstMatch(in: c, range: NSRange(c.startIndex..., in: c)),
+                if let m = try? NSRegularExpression(pattern: "(\\d+)\\s*(杯|次|组)").firstMatch(in: c, range: NSRange(c.startIndex..., in: c)),
                    let r = Range(m.range(at: 1), in: c) { count = max(1, Int(c[r]) ?? 1) }
                 return ParsedItem(kind: .habit, title: hw.0, date: date, count: count)
             }

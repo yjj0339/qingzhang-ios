@@ -482,9 +482,16 @@ enum Insights {
         let daysInMonth = cal.range(of: .day, in: .month, for: now)?.count ?? 30
         if budgetYuan > 0 && spent > 0 {
             let budget = budgetYuan * 100
-            let pace = Double(spent) / Double(dayN) * Double(daysInMonth)
+            // 房租这类一次性大额不按天外推，只外推日常开销
+            let bigCut = max(80_000, budget / 5)
+            let big = month.filter { $0.category == "home" || $0.cents >= bigCut }.reduce(0) { $0 + $1.cents }
+            let daily = spent - big
+            let pace = Double(big) + Double(daily) / Double(dayN) * Double(daysInMonth)
             if pace > Double(budget) * 1.05 {
-                out.append("按现在的速度，本月会花到 ¥\(Money.str(Int(pace)))，超出预算 \(Int((pace / Double(budget) - 1) * 100))%。")
+                let over = Int(pace) - budget
+                let perDay = max(0, budget - spent) / max(1, daysInMonth - dayN + 1)
+                if spent >= budget { out.append("本月已经超预算 ¥\(Money.str(spent - budget))，接下来能省则省。") } else {
+                out.append("照现在的节奏，本月大约花 ¥\(Money.str(Int(pace)))，会超预算 ¥\(Money.str(over))。之后每天控制在 ¥\(Money.str(perDay)) 以内就能守住。") }
             } else {
                 let left = max(0, budget - spent)
                 out.append("本月预算还剩 ¥\(Money.str(left))，每天 ¥\(Money.str(left / max(1, daysInMonth - dayN + 1))) 以内都很稳。")

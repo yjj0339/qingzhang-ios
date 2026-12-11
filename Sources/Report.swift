@@ -124,6 +124,7 @@ struct AskCard: View {
                 }
             }
             .scrollIndicators(.hidden)
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
             if loading {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text("思考中…").font(.system(size: 13)).foregroundStyle(Theme.sub) }
             } else if let a = answer {
