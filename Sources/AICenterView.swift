@@ -381,7 +381,8 @@ struct AICenterView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
-            Toggle("", isOn: $store.useAppleAI).labelsHidden().tint(Theme.accent)
+            Toggle("", isOn: Binding(get: { store.useAppleAI && AI.onDeviceAvailable }, set: { store.useAppleAI = $0 }))
+                .labelsHidden().tint(Theme.accent)
                 .disabled(!AI.onDeviceAvailable)
         }
         .padding(16)
@@ -477,7 +478,7 @@ struct AICenterView: View {
         } else if let ms = p.lastLatencyMs {
             Text(String(format: "✓ 可用 · 上次 %.1f 秒", Double(ms) / 1000)).font(.system(size: 11)).foregroundStyle(Theme.income)
         } else {
-            Text("已填密钥，还没测试").font(.system(size: 11)).foregroundStyle(Theme.faint)
+            Text(p.auth == .none ? "不需要密钥，还没测试" : "已填密钥，还没测试").font(.system(size: 11)).foregroundStyle(Theme.faint)
         }
     }
 

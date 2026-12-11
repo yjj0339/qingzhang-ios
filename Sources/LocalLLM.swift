@@ -32,7 +32,7 @@ struct LocalModelSpec: Identifiable, Equatable {
     static func get(_ id: String) -> LocalModelSpec { all.first { $0.id == id } ?? all[0] }
     /// 8 GB 内存的手机（iPhone 15 Pro 及以后）推荐 4B，其它推荐 1.7B
     static var recommendedID: String { ProcessInfo.processInfo.physicalMemory >= 7_000_000_000 ? "qwen3-4b" : "qwen3-1.7b" }
-    static var ramText: String { String(format: "%.0f GB", Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824) }
+    static var ramText: String { "\(Int((Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824).rounded())) GB" }
 }
 
 final class LocalLLM: NSObject, ObservableObject {
