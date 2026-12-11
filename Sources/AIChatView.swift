@@ -62,6 +62,7 @@ struct AIChatView: View {
                     }
                     .scrollIndicators(.hidden)
                     .scrollDismissesKeyboard(.interactively)
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.035), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom))
                     .onChange(of: lines) { _, _ in
                         withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) }
                     }
@@ -307,7 +308,7 @@ struct AIChatView: View {
         }
         .padding(.top, 8)
         .padding(.bottom, 10)
-        .background(.ultraThinMaterial.opacity(0.6))
+        .background(.ultraThinMaterial)
     }
 
     // MARK: 逻辑

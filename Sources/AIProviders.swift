@@ -50,22 +50,22 @@ enum Presets {
                        models: ["glm-4-flash", "glm-4-flash-250414", "glm-4-air", "glm-4-plus", "glm-4.5-air", "glm-4.5"],
                        keyURL: "https://open.bigmodel.cn/usercenter/apikeys", tag: "有免费模型",
                        color: Color(red: 0.20, green: 0.45, blue: 0.95)),
-        ProviderPreset(id: "qwen", name: "通义千问（阿里百炼）", baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        ProviderPreset(id: "qwen", name: "通义千问", baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
                        models: ["qwen-plus", "qwen-turbo", "qwen-max", "qwen-long", "qwen3-235b-a22b"],
                        keyURL: "https://bailian.console.aliyun.com/?apiKey=1", tag: "新用户送额度",
                        extraBody: "{\"enable_thinking\": false}", color: Color(red: 0.42, green: 0.32, blue: 0.95)),
-        ProviderPreset(id: "doubao", name: "豆包（火山方舟）", baseURL: "https://ark.cn-beijing.volces.com/api/v3",
+        ProviderPreset(id: "doubao", name: "豆包", baseURL: "https://ark.cn-beijing.volces.com/api/v3",
                        models: ["doubao-seed-1-6-250615", "doubao-seed-1-6-flash-250615", "doubao-1-5-pro-32k-250115", "doubao-1-5-lite-32k-250115"],
                        keyURL: "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey", tag: "新用户送额度",
                        note: "模型名也可以填方舟控制台里 ep- 开头的接入点 ID", color: Color(red: 0.16, green: 0.55, blue: 0.98)),
-        ProviderPreset(id: "kimi", name: "Kimi（月之暗面）", baseURL: "https://api.moonshot.cn/v1",
+        ProviderPreset(id: "kimi", name: "Kimi", baseURL: "https://api.moonshot.cn/v1",
                        models: ["moonshot-v1-8k", "moonshot-v1-32k", "kimi-latest", "kimi-k2-0711-preview"],
                        keyURL: "https://platform.moonshot.cn/console/api-keys", color: Color(red: 0.12, green: 0.12, blue: 0.18)),
         ProviderPreset(id: "siliconflow", name: "硅基流动", baseURL: "https://api.siliconflow.cn/v1",
                        models: ["Qwen/Qwen2.5-7B-Instruct", "THUDM/glm-4-9b-chat", "Qwen/Qwen3-8B", "deepseek-ai/DeepSeek-V3", "deepseek-ai/DeepSeek-R1"],
                        keyURL: "https://cloud.siliconflow.cn/account/ak", tag: "多个免费模型",
                        color: Color(red: 0.49, green: 0.30, blue: 0.95)),
-        ProviderPreset(id: "qianfan", name: "文心一言（百度千帆）", baseURL: "https://qianfan.baidubce.com/v2",
+        ProviderPreset(id: "qianfan", name: "文心一言", baseURL: "https://qianfan.baidubce.com/v2",
                        models: ["ernie-4.5-turbo-32k", "ernie-speed-128k", "ernie-lite-8k", "ernie-4.0-turbo-8k"],
                        keyURL: "https://console.bce.baidu.com/iam/#/iam/apikey/list", tag: "有免费模型",
                        color: Color(red: 0.14, green: 0.38, blue: 0.95)),
@@ -91,7 +91,7 @@ enum Presets {
         ProviderPreset(id: "openai", name: "OpenAI", baseURL: "https://api.openai.com/v1",
                        models: ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"], keyURL: "https://platform.openai.com/api-keys",
                        region: "海外", color: Color(red: 0.06, green: 0.64, blue: 0.50)),
-        ProviderPreset(id: "anthropic", name: "Claude（Anthropic）", baseURL: "https://api.anthropic.com", proto: .anthropic, auth: .xApiKey,
+        ProviderPreset(id: "anthropic", name: "Claude", baseURL: "https://api.anthropic.com", proto: .anthropic, auth: .xApiKey,
                        models: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"], keyURL: "https://console.anthropic.com/settings/keys",
                        region: "海外", color: Color(red: 0.85, green: 0.47, blue: 0.34)),
         ProviderPreset(id: "gemini", name: "Google Gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -110,17 +110,17 @@ enum Presets {
                        models: ["openai/gpt-4o-mini", "anthropic/claude-sonnet-5-5", "google/gemini-2.5-flash", "deepseek/deepseek-chat"],
                        keyURL: "https://openrouter.ai/keys", tag: "一个密钥用几百个模型", region: "海外",
                        color: Color(red: 0.40, green: 0.40, blue: 0.50)),
-        ProviderPreset(id: "ollama", name: "Ollama（自己电脑）", baseURL: "http://192.168.1.100:11434/v1", auth: .none,
+        ProviderPreset(id: "ollama", name: "Ollama", baseURL: "http://192.168.1.100:11434/v1", auth: .none,
                        models: ["qwen3:8b", "qwen2.5:7b", "llama3.1:8b"], tag: "完全免费",
                        note: "把地址里的 IP 换成你电脑的局域网 IP，电脑上要设置 OLLAMA_HOST=0.0.0.0", region: "本地网络",
                        color: Color(red: 0.25, green: 0.25, blue: 0.28)),
-        ProviderPreset(id: "lmstudio", name: "LM Studio（自己电脑）", baseURL: "http://192.168.1.100:1234/v1", auth: .none,
+        ProviderPreset(id: "lmstudio", name: "LM Studio", baseURL: "http://192.168.1.100:1234/v1", auth: .none,
                        models: ["qwen3-8b"], tag: "完全免费", note: "在 LM Studio 里打开局域网服务，IP 换成电脑的", region: "本地网络",
                        color: Color(red: 0.35, green: 0.30, blue: 0.85)),
-        ProviderPreset(id: "custom", name: "自定义（OpenAI 兼容）", baseURL: "https://", models: [],
+        ProviderPreset(id: "custom", name: "自定义 OpenAI 兼容", baseURL: "https://", models: [],
                        note: "任何兼容 OpenAI 接口的服务：中转站、公司内网模型、Azure 等", region: "自定义",
                        color: Theme.sub),
-        ProviderPreset(id: "custom-claude", name: "自定义（Claude 格式）", baseURL: "https://", proto: .anthropic, auth: .xApiKey, models: [],
+        ProviderPreset(id: "custom-claude", name: "自定义 Claude 格式", baseURL: "https://", proto: .anthropic, auth: .xApiKey, models: [],
                        note: "兼容 Claude 消息接口的服务", region: "自定义", color: Theme.sub)
     ]
 
@@ -240,21 +240,31 @@ final class AIStore: ObservableObject {
     var usableCloud: [CloudProvider] { providers.filter { $0.usable } }
 }
 
+/// 密钥存系统钥匙串；个别签名方式下钥匙串不可用时，退回到 App 自己的沙盒里（只在这台手机上）
 enum Keychain {
+    private static let fallbackKey = "kc.fallback"
+    private static var fallback: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: fallbackKey) as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: fallbackKey) }
+    }
+
     static func set(_ key: String, _ value: String) {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: key]
         SecItemDelete(q as CFDictionary)
-        if value.isEmpty { return }
+        var fb = fallback
+        fb[key] = nil
+        if value.isEmpty { fallback = fb; return }
         var add = q
         add[kSecValueData as String] = Data(value.utf8)
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(add as CFDictionary, nil)
+        if SecItemAdd(add as CFDictionary, nil) != errSecSuccess { fb[key] = value }
+        fallback = fb
     }
     static func get(_ key: String) -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: key,
                                 kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
         var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
-        return String(data: d, encoding: .utf8)
+        if SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data { return String(data: d, encoding: .utf8) }
+        return fallback[key]
     }
 }

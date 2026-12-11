@@ -72,6 +72,7 @@ jobs:
           shoot 11-ai-chat -tab 0 -aiChat
           shoot 12-ai-picker -tab 3 -aiCenter -aiPicker
           shoot 13-ai-editor -tab 3 -aiCenter -aiEditor
+          shoot 14-ai-cloud -tab 3 -aiCenter -aiScroll
           # 第一次打开（没有任何数据）的样子
           plain() {
             name=$1; shift

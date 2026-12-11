@@ -23,6 +23,7 @@ struct AICenterView: View {
     var body: some View {
         ZStack {
             FlowBackground()
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 16) {
                     header
@@ -30,7 +31,7 @@ struct AICenterView: View {
                     strategyCard
                     localCard
                     appleCard
-                    cloudCard
+                    cloudCard.id("cloud")
                     extraCard
                     privacyNote
                     Color.clear.frame(height: 30)
@@ -39,6 +40,12 @@ struct AICenterView: View {
                 .padding(.top, 18)
             }
             .scrollIndicators(.hidden)
+            .onAppear {
+                if Launch.args.contains("-aiScroll") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { proxy.scrollTo("cloud", anchor: .center) }
+                }
+            }
+            }
         }
         .presentationDetents([.large])
         .presentationCornerRadius(34)

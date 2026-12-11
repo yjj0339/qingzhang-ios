@@ -192,9 +192,9 @@ final class LocalLLM: NSObject, ObservableObject {
                 var ok = false
                 for m in mirrors.indices {
                     guard let url = URL(string: String(format: mirrors[m], s.repo, name)) else { continue }
-                    if let (data, resp) = try? await URLSession.shared.data(from: url),
-                       (resp as? HTTPURLResponse)?.statusCode == 200, Int64(data.count) == size {
-                        try? data.write(to: dest, options: .atomic)
+                    if let r = try? await URLSession.shared.data(from: url),
+                       (r.1 as? HTTPURLResponse)?.statusCode == 200, Int64(r.0.count) == size {
+                        try? r.0.write(to: dest, options: .atomic)
                         ok = true
                         mirrorIndex = m
                         break
