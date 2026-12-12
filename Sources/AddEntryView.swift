@@ -75,9 +75,7 @@ struct AddEntryView: View {
 
     private var topBar: some View {
         HStack {
-            Button("取消") { dismiss() }
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(Theme.sub)
+            GlassIconButton(title: "取消", systemImage: "xmark") { dismiss() }
                 .frame(width: 60, alignment: .leading)
             Spacer()
             SegToggle(income: $isIncome)

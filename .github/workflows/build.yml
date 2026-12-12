@@ -84,6 +84,8 @@ jobs:
           shoot 19-food-goal -tab 0 -foodGoal
           shoot 20-search -tab 1 -search
           shoot 21-ai-style -tab 3 -aiCenter -aiStyle
+          shoot 22-cal-tab -tab 4
+          shoot 23-module -tab 0 -route todo
           # 第一次打开（没有任何数据）的样子
           plain() {
             name=$1; shift

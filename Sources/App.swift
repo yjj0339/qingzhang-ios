@@ -92,6 +92,9 @@ struct RootView: View {
                 HomeView()
                     .toolbar(.hidden, for: .tabBar)
                     .tag(1)
+                CalorieTab()
+                    .toolbar(.hidden, for: .tabBar)
+                    .tag(4)
                 StatsView()
                     .toolbar(.hidden, for: .tabBar)
                     .tag(2)
@@ -140,6 +143,9 @@ struct NativeTabs: View {
             Tab("账本", systemImage: "list.bullet.rectangle.portrait", value: 1) {
                 HomeView()
             }
+            Tab("热量", systemImage: "fork.knife", value: 4) {
+                CalorieTab()
+            }
             Tab("报告", systemImage: "chart.pie.fill", value: 2) {
                 StatsView()
             }
@@ -162,6 +168,19 @@ struct NativeTabs: View {
             }
         }
         .sensoryFeedback(.selection, trigger: tab)
+    }
+}
+
+/// 底部导航里的「热量」：自己的导航栈，能进统计页
+struct CalorieTab: View {
+    @State private var path: [String] = Launch.tab == 4 && Launch.args.contains("-calStats") ? ["calstats"] : []
+    var body: some View {
+        NavigationStack(path: $path) {
+            CalorieView()
+                .navigationDestination(for: String.self) { r in
+                    if r == "calstats" { CalorieStatsView() } else { CalorieView() }
+                }
+        }
     }
 }
 

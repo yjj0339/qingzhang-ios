@@ -39,6 +39,7 @@ enum CalorieStats {
 struct CalorieView: View {
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPushed
     @Query(sort: \FoodLog.date) private var logs: [FoodLog]
     @Query(sort: \WeightLog.day) private var weights: [WeightLog]
     @Query private var habits: [Habit]
@@ -62,11 +63,9 @@ struct CalorieView: View {
     private var isToday: Bool { Calendar.current.isDateInToday(day) }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            FlowBackground()
             ScrollView {
                 VStack(spacing: 14) {
-                    header
+                    if !Theme.native { header }
                     daySwitcher
                     ringCard
                     actions
@@ -80,6 +79,8 @@ struct CalorieView: View {
                 .padding(.horizontal, 18)
             }
             .scrollIndicators(.hidden)
+            .background { FlowBackground() }
+            .overlay(alignment: .top) {
             if let t = toast {
                 Text(t)
                     .font(.system(size: 14, weight: .semibold))
@@ -90,7 +91,13 @@ struct CalorieView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
+        .nativeNav("热量")
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                NavigationLink(value: "calstats") { Label("统计", systemImage: "chart.bar.xaxis") }
+                Button { showGoal = true } label: { Label("目标", systemImage: "slider.horizontal.3") }
+            }
+        }
         .onAppear { CalorieProfile.enabled = true }
         .sheet(isPresented: $showVoice) {
             FoodVoiceSheet(day: day) { n in flash("记下 \(n) 项") }
@@ -115,14 +122,14 @@ struct CalorieView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Button { dismiss() } label: {
+            if isPushed { Button { dismiss() } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .frame(width: 38, height: 38)
                     .glassButton(19)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain) }
             Text("热量")
                 .font(.system(size: 24, weight: .bold, design: .rounded))
                 .foregroundStyle(Theme.ink)
@@ -590,8 +597,8 @@ struct FoodDraftEditor: View {
             .navigationTitle("改一下")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("好") { save() }.fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { ConfirmButton { save() } }
             }
             .onAppear {
                 gramsText = item.grams > 0 ? String(Int(item.grams.rounded())) : ""
@@ -686,9 +693,9 @@ struct FoodVoiceSheet: View {
             .navigationTitle("说一句")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CloseButton(title: "关闭") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("记下") { save() }.fontWeight(.semibold).disabled(items.isEmpty)
+                    ConfirmButton(title: "记下") { save() }.disabled(items.isEmpty)
                 }
             }
         }
@@ -859,7 +866,7 @@ struct FoodScanSheet: View {
             }
             .navigationTitle(mode == .barcode ? "扫条码" : "拍一拍")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton(title: "关闭") { dismiss() } } }
         }
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { img in run(img) }.ignoresSafeArea()
@@ -1046,7 +1053,7 @@ struct FoodLibrarySheet: View {
             .navigationTitle("加到\(mealSel.label)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CloseButton(title: "关闭") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
                     Button { showCustom = true } label: { Label("自定义", systemImage: "square.and.pencil") }
                 }
@@ -1189,7 +1196,7 @@ struct PortionSheet: View {
             .background(FlowBackground())
             .navigationTitle(food.name)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .onAppear { gramsText = String(Int(unit.grams)) }
         }
         .presentationDetents([.medium, .large])
@@ -1234,8 +1241,8 @@ struct CustomFoodSheet: View {
             .navigationTitle("自定义食物")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("保存并加上") { save() }.disabled(!ok) }
+                ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { ConfirmButton(title: "保存并加上") { save() }.disabled(!ok) }
             }
             .onAppear { name = prefill }
         }
@@ -1294,8 +1301,8 @@ struct FoodLogEditor: View {
             .navigationTitle("改一下")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("好") { save() }.fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { ConfirmButton { save() } }
             }
             .onAppear {
                 gramsText = log.grams > 0 ? String(Int(log.grams.rounded())) : ""
@@ -1356,7 +1363,7 @@ struct WeightSheet: View {
             .background(FlowBackground())
             .navigationTitle("记体重")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
         .presentationDetents([.medium])
     }
@@ -1454,8 +1461,8 @@ struct CalorieGoalSheet: View {
             .navigationTitle("热量目标")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("保存") { save() }.fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { ConfirmButton(title: "保存") { save() } }
             }
         }
     }

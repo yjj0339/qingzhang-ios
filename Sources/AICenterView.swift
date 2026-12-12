@@ -89,9 +89,7 @@ struct AICenterView: View {
                     .foregroundStyle(Theme.sub)
             }
             Spacer()
-            Button("完成") { dismiss() }
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Theme.accent)
+            GlassIconButton(title: "完成", systemImage: "checkmark", prominent: true) { dismiss() }
         }
     }
 
@@ -630,7 +628,7 @@ struct ProviderPicker: View {
                     HStack {
                         Text("添加云端模型").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundStyle(Theme.ink)
                         Spacer()
-                        Button("取消") { dismiss() }.font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.sub)
+                        GlassIconButton(title: "取消", systemImage: "xmark") { dismiss() }
                     }
                     ForEach(groups, id: \.self) { g in
                         VStack(alignment: .leading, spacing: 10) {
@@ -716,7 +714,7 @@ struct ProviderEditor: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Button("取消") { cancel() }.font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.sub)
+                        GlassIconButton(title: "取消", systemImage: "xmark") { cancel() }
                         Spacer()
                         Button(isNew ? "添加" : "保存") { save() }
                             .font(.system(size: 16, weight: .semibold))

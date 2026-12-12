@@ -45,19 +45,17 @@ struct WorkbenchView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ZStack {
-                FlowBackground()
                 ScrollView {
                     VStack(spacing: 14) {
-                        header
+                        if !Theme.native { header }
                         if !watcher.found.isEmpty { foundBanner }
                         insightCard
                         HStack(spacing: 14) {
                             moneyTile
                             focusTile
                         }
-                        habitTile
                         calorieTile
+                        habitTile
                         todoTile
                         HStack(spacing: 14) {
                             countdownTile
@@ -70,7 +68,7 @@ struct WorkbenchView: View {
                     .padding(.top, 6)
                 }
                 .scrollIndicators(.hidden)
-            }
+                .background { FlowBackground() }
             .navigationDestination(for: String.self) { route in
                 switch route {
                 case "todo": TodoView()
@@ -81,7 +79,15 @@ struct WorkbenchView: View {
                 default: CountdownView()
                 }
             }
-            .toolbar(.hidden, for: .navigationBar)
+            .nativeNav(greeting, subtitle: Fmt.make("M月d日 EEEE").string(from: Date()))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showChat = true } label: {
+                        Label(AI.available ? "问 AI" : AI.statusText, systemImage: "sparkles")
+                            .labelStyle(.titleAndIcon)
+                    }
+                }
+            }
             .sheet(isPresented: $showChat) { AIChatView() }
         }
     }

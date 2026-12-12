@@ -34,15 +34,15 @@ struct FlowBackground: View {
                 SIMD2(0, 1), SIMD2(1 - e, 1), SIMD2(1, 1)
             ]
             let cols: [Color] = [
-                Color(red: 0.86, green: 0.93, blue: 1.00),
-                Color(red: 0.93, green: 0.97, blue: 1.00),
-                Color(red: 0.84, green: 0.95, blue: 0.98),
-                Color(red: 0.95, green: 0.97, blue: 1.00),
-                Color(red: 0.80, green: 0.89, blue: 1.00),
-                Color(red: 0.90, green: 0.96, blue: 1.00),
-                Color(red: 0.88, green: 0.97, blue: 0.97),
-                Color(red: 0.94, green: 0.96, blue: 1.00),
-                Color(red: 0.85, green: 0.91, blue: 1.00)
+                Color(red: 0.76, green: 0.87, blue: 1.00),
+                Color(red: 0.90, green: 0.95, blue: 1.00),
+                Color(red: 0.72, green: 0.92, blue: 0.96),
+                Color(red: 0.92, green: 0.94, blue: 1.00),
+                Color(red: 0.68, green: 0.82, blue: 1.00),
+                Color(red: 0.84, green: 0.94, blue: 1.00),
+                Color(red: 0.78, green: 0.94, blue: 0.94),
+                Color(red: 0.88, green: 0.88, blue: 1.00),
+                Color(red: 0.74, green: 0.85, blue: 1.00)
             ]
             MeshGradient(width: 3, height: 3, points: pts, colors: cols)
         }
@@ -59,9 +59,8 @@ struct GlassCardModifier: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         if #available(iOS 26.0, *) {
-            content
-                .glassEffect(Glass.regular.tint(tint.map { $0.opacity(0.16) } ?? Color.white.opacity(0.30)).interactive(interactive), in: shape)
-                .shadow(color: Color(red: 0.2, green: 0.35, blue: 0.7).opacity(0.05), radius: 14, x: 0, y: 6)
+            // 只用系统的 Glass.regular，不叠白色、不加自制阴影：折射、高光、按压弹性都交给系统
+            content.glassEffect(glass, in: shape)
         } else {
             content
                 .background(.ultraThinMaterial, in: shape)
@@ -69,6 +68,95 @@ struct GlassCardModifier: ViewModifier {
                 .overlay(shape.stroke(Color.white.opacity(0.7), lineWidth: 1))
                 .shadow(color: Color(red: 0.2, green: 0.35, blue: 0.7).opacity(0.07), radius: 18, x: 0, y: 8)
         }
+    }
+}
+
+@available(iOS 26.0, *)
+extension GlassCardModifier {
+    var glass: Glass {
+        var g = Glass.regular
+        if let t = tint { g = g.tint(t.opacity(0.22)) }
+        return g.interactive(interactive)
+    }
+}
+
+extension Theme {
+    /// iOS 26 起：用系统原生导航栏、液态玻璃按钮
+    static var native: Bool {
+        if #available(iOS 26.0, *) { return true }
+        return false
+    }
+}
+
+extension View {
+    /// 页面标题：iOS 26 用系统原生导航栏（大标题、玻璃返回键、滚动时顶部柔化）；旧系统藏起导航栏，用页面里自己画的标题
+    @ViewBuilder
+    func nativeNav(_ title: String, subtitle: String? = nil) -> some View {
+        if #available(iOS 26.0, *) {
+            if let s = subtitle {
+                self.navigationTitle(title).navigationSubtitle(s).navigationBarTitleDisplayMode(.large)
+            } else {
+                self.navigationTitle(title).navigationBarTitleDisplayMode(.large)
+            }
+        } else {
+            self.toolbar(.hidden, for: .navigationBar)
+        }
+    }
+}
+
+/// 导航栏里的「关闭 / 取消」：iOS 26 是系统的玻璃 ✕ 圆钮
+struct CloseButton: View {
+    var title = "取消"
+    let action: () -> Void
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            Button(title, systemImage: "xmark", role: .close, action: action)
+        } else {
+            Button(title, action: action)
+        }
+    }
+}
+
+/// 导航栏里的「好 / 保存 / 记下」：iOS 26 是系统的蓝色玻璃 ✓ 圆钮
+struct ConfirmButton: View {
+    var title = "好"
+    let action: () -> Void
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            Button(title, systemImage: "checkmark", role: .confirm, action: action)
+        } else {
+            Button(title, action: action).fontWeight(.semibold)
+        }
+    }
+}
+
+/// 自绘顶栏里的圆形玻璃按钮（不在系统导航栏里的弹窗用）：iOS 26 用系统 .glass / .glassProminent 按钮样式
+struct GlassIconButton: View {
+    let title: String
+    let systemImage: String
+    var prominent = false
+    let action: () -> Void
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            if prominent {
+                Button(action: action) { icon }
+                    .buttonStyle(.glassProminent).buttonBorderShape(.circle).controlSize(.large)
+                    .accessibilityLabel(title)
+            } else {
+                Button(action: action) { icon.foregroundStyle(Theme.ink) }
+                    .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
+                    .accessibilityLabel(title)
+            }
+        } else {
+            Button(title, action: action)
+                .font(.system(size: 16, weight: prominent ? .semibold : .medium))
+                .foregroundStyle(prominent ? Theme.accent : Theme.sub)
+        }
+    }
+    private var icon: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 16, weight: .semibold))
+            .frame(width: 22, height: 22)
     }
 }
 

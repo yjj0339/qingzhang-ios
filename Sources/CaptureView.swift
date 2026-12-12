@@ -111,9 +111,7 @@ struct CaptureView: View {
 
     private var topBar: some View {
         HStack {
-            Button("关闭") { voice.stop(); dismiss() }
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(Theme.sub)
+            GlassIconButton(title: "关闭", systemImage: "xmark") { voice.stop(); dismiss() }
             Spacer()
             VStack(spacing: 2) {
                 Text("AI 速记")
@@ -714,8 +712,8 @@ struct EditParsedSheet: View {
             .navigationTitle("修改这一条")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("好") { save() }.fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { ConfirmButton { save() } }
             }
         }
         .presentationDetents([.large])
@@ -761,7 +759,7 @@ struct RawTextSheet: View {
             .navigationTitle("截图识别原文")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("好") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { ConfirmButton { dismiss() } }
                 ToolbarItem(placement: .topBarLeading) {
                     ShareLink(item: text) { Image(systemName: "square.and.arrow.up") }
                 }

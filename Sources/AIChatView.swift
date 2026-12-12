@@ -93,9 +93,7 @@ struct AIChatView: View {
 
     private var topBar: some View {
         HStack {
-            Button("关闭") { dismiss() }
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(Theme.sub)
+            GlassIconButton(title: "关闭", systemImage: "xmark") { dismiss() }
             Spacer()
             Button { showCenter = true } label: {
                 VStack(spacing: 2) {

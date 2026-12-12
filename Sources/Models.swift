@@ -295,6 +295,7 @@ enum Launch {
     static var showAdd: Bool { args.contains("-showAdd") }
     /// 截图测试直接打开某个页面：-calorie / -calStats
     static var route: [String] {
+        if let i = args.firstIndex(of: "-route"), i + 1 < args.count { return [args[i + 1]] }
         if args.contains("-calStats") { return ["calorie", "calstats"] }
         if args.contains("-calorie") || args.contains("-foodVoice") || args.contains("-foodLib") || args.contains("-foodGoal") { return ["calorie"] }
         return []

@@ -100,7 +100,7 @@ struct BackTapGuide: View {
                     HStack {
                         Text("敲背面截图记账").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundStyle(Theme.ink)
                         Spacer()
-                        Button("完成") { dismiss() }.font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.accent)
+                        GlassIconButton(title: "完成", systemImage: "checkmark", prominent: true) { dismiss() }
                     }
                     step(1, "打开「快捷指令」App，点右上角 ＋ 新建快捷指令")
                     step(2, "添加操作「截屏」")

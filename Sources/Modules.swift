@@ -9,11 +9,9 @@ struct ModulePage<Content: View>: View {
     @ViewBuilder let content: () -> Content
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        ZStack {
-            FlowBackground()
             ScrollView {
                 VStack(spacing: 14) {
-                    HStack {
+                    if !Theme.native { HStack {
                         Button { dismiss() } label: {
                             Image(systemName: "chevron.left")
                                 .font(.system(size: 15, weight: .semibold))
@@ -27,7 +25,7 @@ struct ModulePage<Content: View>: View {
                             .foregroundStyle(Theme.ink)
                         Spacer()
                     }
-                    .padding(.top, 4)
+                    .padding(.top, 4) }
                     content()
                     Color.clear.frame(height: 100)
                 }
@@ -35,8 +33,8 @@ struct ModulePage<Content: View>: View {
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
-        }
-        .toolbar(.hidden, for: .navigationBar)
+            .background { FlowBackground() }
+            .nativeNav(title)
     }
 }
 
