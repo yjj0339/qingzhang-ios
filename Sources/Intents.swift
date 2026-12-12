@@ -6,9 +6,11 @@ import UIKit
 enum SharedStore {
     static let container: ModelContainer = {
         let schema = Schema(allModels)
-        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: Launch.demo)
-        if let c = try? ModelContainer(for: schema, configurations: config) { return c }
-        return try! ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
+        if Launch.demo {
+            return try! ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
+        }
+        // 绝不悄悄换成空账本：打不开时保护原文件、用旧格式读出来搬回（见 DataGuard.swift）
+        return StoreGuard.open(schema: schema)
     }()
 }
 

@@ -11,6 +11,7 @@ struct MineView: View {
     @State private var confirmClear = false
     @State private var backupURL: URL? = nil
     @State private var importing = false
+    @State private var showRecover = Launch.args.contains("-recover")
     @State private var restoreMsg: String? = nil
     @FocusState private var budgetFocused: Bool
 
@@ -41,6 +42,12 @@ struct MineView: View {
                             .buttonStyle(.plain)
                             divider
                         }
+                        Button { showRecover = true } label: {
+                            row(icon: "lifepreserver.fill", color: Theme.warn, title: "找回数据",
+                                detail: StoreGuard.lastProblem != nil ? "账本出过问题，点这里搬回来" : "从自动备份、升级前的保护里搬回记录")
+                        }
+                        .buttonStyle(.plain)
+                        divider
                         Button { importing = true } label: {
                             row(icon: "arrow.counterclockwise.circle.fill", color: Theme.accent, title: "从备份恢复",
                                 detail: "选一个晴账备份文件，已有的不会重复")
@@ -61,7 +68,7 @@ struct MineView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Text("晴账 3.3 · 所有数据只存在这台 iPhone 上，不联网也能用")
+                    Text("晴账 3.4 · 所有数据只存在这台 iPhone 上，不联网也能用")
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.faint)
                         .padding(.top, 6)
@@ -78,6 +85,7 @@ struct MineView: View {
             backupURL = Backup.exportFile(ctx)
         }
         .onChange(of: entries.count) { _, _ in backupURL = Backup.exportFile(ctx) }
+        .sheet(isPresented: $showRecover) { RecoverView() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result else { return }
             let ok = url.startAccessingSecurityScopedResource()

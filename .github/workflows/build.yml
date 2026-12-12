@@ -33,6 +33,7 @@ jobs:
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build 2>&1 | grep -E "error:|warning: .*Sources|BUILD (SUCCEEDED|FAILED)"
       - name: Package IPA
         run: |
@@ -98,6 +99,7 @@ jobs:
           plain 7-empty-ledger -tab 1
           plain 8-empty-report -tab 2
           plain 9-empty-mine -tab 3
+          plain 24-recover -tab 3 -recover
           ls -la shots
       - uses: actions/upload-artifact@v4
         with:

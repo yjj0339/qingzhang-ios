@@ -29,7 +29,8 @@ enum Backup {
         var budget: Int = 0
     }
 
-    static func snapshot(_ ctx: ModelContext) -> File {
+    /// includeNew = false：读老版本数据库时用（那时还没有热量、体重这两张表）
+    static func snapshot(_ ctx: ModelContext, includeNew: Bool = true) -> File {
         var f = File()
         f.entries = ((try? ctx.fetch(FetchDescriptor<Entry>())) ?? []).map {
             E(id: $0.id, cents: $0.cents, isIncome: $0.isIncome, category: $0.category, note: $0.note, date: $0.date,
@@ -46,10 +47,12 @@ enum Backup {
         f.countdowns = ((try? ctx.fetch(FetchDescriptor<Countdown>())) ?? []).map {
             C(id: $0.id, title: $0.title, date: $0.date, symbol: $0.symbol, createdAt: $0.createdAt)
         }
-        f.foods = ((try? ctx.fetch(FetchDescriptor<FoodLog>())) ?? []).map {
-            FD(id: $0.id, name: $0.name, kcal: $0.kcal, grams: $0.grams, protein: $0.protein, fat: $0.fat, carb: $0.carb, meal: $0.meal, date: $0.date, source: $0.source)
+        if includeNew {
+            f.foods = ((try? ctx.fetch(FetchDescriptor<FoodLog>())) ?? []).map {
+                FD(id: $0.id, name: $0.name, kcal: $0.kcal, grams: $0.grams, protein: $0.protein, fat: $0.fat, carb: $0.carb, meal: $0.meal, date: $0.date, source: $0.source)
+            }
+            f.weights = ((try? ctx.fetch(FetchDescriptor<WeightLog>())) ?? []).map { W(day: $0.day, kg: $0.kg) }
         }
-        f.weights = ((try? ctx.fetch(FetchDescriptor<WeightLog>())) ?? []).map { W(day: $0.day, kg: $0.kg) }
         f.memory = MerchantMemory.all
         f.budget = UserDefaults.standard.integer(forKey: "budgetYuan")
         return f
@@ -154,6 +157,12 @@ enum Backup {
         let url = autoFolder.appendingPathComponent("晴账-\(today).json")
         let f = snapshot(ctx)
         if f.entries.isEmpty && f.todos.isEmpty && f.logs.isEmpty && f.focus.isEmpty && f.countdowns.isEmpty { return }
+        // 今天已经有一份、而且记录比现在多（比如账本刚出过问题）：留着旧的，不覆盖
+        if let d = try? Data(contentsOf: url), let old = decode(d), old.entries.count > f.entries.count {
+            let alt = autoFolder.appendingPathComponent("晴账-\(today)-b.json")
+            if let data = encode(f) { try? data.write(to: alt, options: .atomic) }
+            return
+        }
         if let data = encode(f) { try? data.write(to: url, options: .atomic) }
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "lastAutoBackup")
         let files = ((try? fm.contentsOfDirectory(at: autoFolder, includingPropertiesForKeys: nil)) ?? [])
