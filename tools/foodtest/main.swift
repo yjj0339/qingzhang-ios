@@ -47,4 +47,10 @@ check("明天下午三点开会", [], recognizer: true, kinds: ["todo"])
 check("瑞幸生椰拿铁19.9", [], recognizer: true, kinds: ["expense"])
 check("午饭三十五，晚上吃了一碗米饭", [("米饭", 209)], recognizer: true, kinds: ["expense", "food"])
 
+check("牛肉面25块", [("牛肉面", 523)])
+check("午饭牛肉面25块，下午一杯奶茶", [("奶茶", 300)], recognizer: true, kinds: ["expense", "food"])
+check("明天记得买奶茶", [], recognizer: true, kinds: ["todo"])
+check("一杯拿铁", [("拿铁", 0)], recognizer: true, kinds: ["food"])
+check("吃了2块蛋糕", [("蛋糕", 0)])
+
 print("FOOD_CASES=\(cases) FOOD_FAILS=\(fails)")

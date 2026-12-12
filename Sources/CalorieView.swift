@@ -189,7 +189,7 @@ struct CalorieView: View {
                     Circle().stroke(Theme.ink.opacity(0.07), lineWidth: 14)
                     Circle()
                         .trim(from: 0, to: min(1, max(0, ratio)))
-                        .stroke(ratio > 1 ? AnyShapeStyle(Theme.warn) : AnyShapeStyle(AngularGradient(colors: [Theme.accent2, Theme.accent, Color(red: 0.55, green: 0.45, blue: 0.98)], center: .center)),
+                        .stroke(ratio > 1 ? AnyShapeStyle(Theme.warn) : AnyShapeStyle(AngularGradient(colors: [Theme.accent2, Theme.accent, Color(red: 0.55, green: 0.45, blue: 0.98)], center: .center, startAngle: .degrees(0), endAngle: .degrees(360 * max(0.05, min(1, ratio))))),
                                 style: StrokeStyle(lineWidth: 14, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .animation(.snappy(duration: 0.6), value: ratio)
@@ -234,7 +234,7 @@ struct CalorieView: View {
                 Spacer(minLength: 0)
                 Text("\(Int(v))/\(Int(goal))g").font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.faint).monospacedDigit()
             }
-            ProgressCapsule(ratio: goal > 0 ? v / goal : 0, color: color, height: 6)
+            ProgressCapsule(ratio: goal > 0 ? v / goal : 0, color: goal > 0 && v > goal * 1.1 ? Theme.warn : color, height: 6)
         }
     }
 
@@ -585,6 +585,8 @@ struct FoodDraftEditor: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(FlowBackground())
             .navigationTitle("改一下")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1018,14 +1020,6 @@ struct FoodLibrarySheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Picker("加到", selection: $mealSel) {
-                        ForEach(Meal.eating) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                }
                 if q.isEmpty && !frequent.isEmpty {
                     Section("最近常吃") { ForEach(frequent) { row($0) } }
                 }
@@ -1039,6 +1033,15 @@ struct FoodLibrarySheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(FlowBackground())
+            .safeAreaInset(edge: .bottom) {
+                Picker("加到", selection: $mealSel) {
+                    ForEach(Meal.eating) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(8)
+                .glassCard(20)
+                .padding(.horizontal, 16).padding(.bottom, 6)
+            }
             .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜食物，比如 米饭、拿铁")
             .navigationTitle("加到\(mealSel.label)")
             .navigationBarTitleDisplayMode(.inline)
@@ -1226,6 +1229,8 @@ struct CustomFoodSheet: View {
                 }
                 Section { Text("保存后会出现在「最近常吃」和搜索里，下次直接点。").font(.footnote).foregroundStyle(.secondary) }
             }
+            .scrollContentBackground(.hidden)
+            .background(FlowBackground())
             .navigationTitle("自定义食物")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1284,6 +1289,8 @@ struct FoodLogEditor: View {
                     Button(role: .destructive) { ctx.delete(log); try? ctx.save(); dismiss() } label: { Label("删除这一条", systemImage: "trash") }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(FlowBackground())
             .navigationTitle("改一下")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1442,6 +1449,8 @@ struct CalorieGoalSheet: View {
                     Text("按 Mifflin-St Jeor 公式计算。减脂每天少吃约 450 千卡，大约每周瘦 0.4 公斤，不会太饿。")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(FlowBackground())
             .navigationTitle("热量目标")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

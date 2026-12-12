@@ -384,7 +384,7 @@ struct WorkbenchView: View {
                 ZStack {
                     Circle().stroke(Theme.ink.opacity(0.07), lineWidth: 7)
                     Circle().trim(from: 0, to: min(1, max(0, ratio)))
-                        .stroke(ratio > 1 ? AnyShapeStyle(Theme.warn) : AnyShapeStyle(AngularGradient(colors: [Color(red: 1.0, green: 0.72, blue: 0.35), tint], center: .center)),
+                        .stroke(ratio > 1 ? AnyShapeStyle(Theme.warn) : AnyShapeStyle(AngularGradient(colors: [Color(red: 1.0, green: 0.72, blue: 0.35), tint], center: .center, startAngle: .degrees(0), endAngle: .degrees(360 * max(0.05, min(1, ratio))))),
                                 style: StrokeStyle(lineWidth: 7, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     Image(systemName: "fork.knife").font(.system(size: 15, weight: .bold)).foregroundStyle(tint)

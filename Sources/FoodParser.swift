@@ -30,6 +30,8 @@ enum FoodParser {
         }
         t = SmartParser.normalizeNumbers(out)
         t = t.replacingOccurrences(of: "一半", with: "半")
+        // “汉堡 520 大卡”：热量数字贴回前面的食物，免得被空格拆成两句
+        t = t.replacingOccurrences(of: "\\s*(\\d+)\\s*(大卡|千卡|kcal|KCAL|Kcal|卡路里)", with: "$1$2", options: .regularExpression)
         return t
     }
 
@@ -93,6 +95,8 @@ enum FoodParser {
         for w in ["早餐", "早饭", "早点", "午饭", "午餐", "中饭", "晚饭", "晚餐", "夜宵", "宵夜", "下午茶", "吃饭", "饭后", "饭前"] {
             c = c.replacingOccurrences(of: w, with: String(repeating: "＿", count: w.count))
         }
+        // 钱不是份量：“牛肉面25块”“¥18”“19.9元”
+        c = c.replacingOccurrences(of: "[¥￥]\\s*\\d+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?\\s*(?:块钱|元)|\\d+(?:\\.\\d+)?\\s*块(?![\\p{Han}])", with: "＿", options: .regularExpression)
         var taken: [Range<String.Index>] = []
         var found: [(Range<String.Index>, Food)] = []
         for (key, food) in FoodDB.keys {
@@ -192,8 +196,9 @@ enum Recognizer {
             let money = looksLikeMoney(clause)
             let eat = FoodParser.hasEatIntent(clause)
             let isHabit = SmartParser.matchHabit(clause) != nil
-            // “早餐吃了两个包子一杯豆浆”：只记热量
-            if eat && !money && !isHabit {
+            // “早餐吃了两个包子一杯豆浆”“下午一杯奶茶”：只记热量（“买奶茶”“提醒我…”还是待办）
+            let todoHint = clause.range(of: "提醒|记得|别忘|待办|要|需要|买|预约|开会|去|交|约", options: .regularExpression) != nil
+            if !money && !isHabit && (eat || (!todoHint && !FoodParser.matchFoods(clause).isEmpty)) {
                 let foods = FoodParser.parseClause(clause, date: d.date, hasTime: d.hasTime, meal: meal, allowUnknown: true)
                 if !foods.isEmpty { items += foods; continue }
             }
