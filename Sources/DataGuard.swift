@@ -57,7 +57,7 @@ enum StoreGuard {
         }
         if let c = try? ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: fallbackURL)) {
             usingFallback = true
-            if let r = rescued { _ = Backup.restore(r, into: c.mainContext) }
+            if let r = rescued { _ = Backup.restore(r, into: ModelContext(c)) }
             return c
         }
         lastProblem = "数据库打不开，这次只能临时用（关掉 App 后新记的会丢）。旧数据已原样保存在「数据保护」"
