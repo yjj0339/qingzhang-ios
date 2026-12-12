@@ -6,6 +6,9 @@ struct HomeView: View {
     @State private var editing: Entry?
     @AppStorage("budgetYuan") private var budgetYuan: Int = 5000
     @Environment(\.modelContext) private var ctx
+    @State private var query = Launch.args.contains("-search") ? "奶茶" : ""
+    @State private var filter = 0          // 0 全部 1 支出 2 收入
+    @FocusState private var searching: Bool
 
     private var now: Date { Date() }
     private var monthEntries: [Entry] { entries.filter { $0.date.sameMonth(now) } }
@@ -16,8 +19,24 @@ struct HomeView: View {
         let id: Date
         let items: [Entry]
     }
+    private var isFiltering: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty || filter != 0 }
+    private var shown: [Entry] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        return entries.filter { e in
+            if filter == 1 && e.isIncome { return false }
+            if filter == 2 && !e.isIncome { return false }
+            guard !q.isEmpty else { return true }
+            if e.note.localizedCaseInsensitiveContains(q) { return true }
+            if Cats.get(e.category).name.contains(q) { return true }
+            if Money.str(e.cents).hasPrefix(q) || Money.plain(e.cents) == q { return true }
+            if q.contains("截图") && e.source == "screenshot" { return true }
+            if q.contains("语音") && e.source == "voice" { return true }
+            return false
+        }
+    }
+
     private var groups: [DayGroup] {
-        let dict = Dictionary(grouping: entries) { $0.date.startOfDay }
+        let dict = Dictionary(grouping: shown) { $0.date.startOfDay }
         return dict.keys.sorted(by: >).map { key in
             DayGroup(id: key, items: (dict[key] ?? []).sorted { $0.date > $1.date })
         }
@@ -29,7 +48,11 @@ struct HomeView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     header
-                    HeroCard(spent: spent, earned: earned, budgetCents: budgetYuan * 100)
+                    if !isFiltering {
+                        HeroCard(spent: spent, earned: earned, budgetCents: budgetYuan * 100)
+                    }
+                    if !entries.isEmpty { searchBar }
+                    if isFiltering { resultSummary }
                     if entries.isEmpty {
                         EmptyCard()
                     } else {
@@ -51,6 +74,55 @@ struct HomeView: View {
         .sheet(item: $editing) { e in
             AddEntryView(editing: e)
         }
+    }
+
+    // MARK: 搜索 + 筛选
+
+    private var searchBar: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.faint)
+                TextField("搜备注、分类或金额，比如 奶茶、交通、35", text: $query)
+                    .font(.system(size: 15))
+                    .focused($searching)
+                    .submitLabel(.search)
+                if !query.isEmpty {
+                    Button { query = ""; searching = false } label: {
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 16)).foregroundStyle(Theme.faint)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 11)
+            .glassCard(20)
+            GlassGroup(spacing: 8) {
+                HStack(spacing: 8) {
+                    ForEach([(0, "全部"), (1, "支出"), (2, "收入")], id: \.0) { f in
+                        Button { withAnimation(.snappy) { filter = f.0 } } label: {
+                            Text(f.1)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(filter == f.0 ? Theme.accent : Theme.sub)
+                                .padding(.horizontal, 14).padding(.vertical, 7)
+                                .glassButton(16, tint: filter == f.0 ? Theme.accent : nil)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Spacer()
+                }
+            }
+        }
+    }
+
+    private var resultSummary: some View {
+        let out = shown.filter { !$0.isIncome }.reduce(0) { $0 + $1.cents }
+        let inc = shown.filter { $0.isIncome }.reduce(0) { $0 + $1.cents }
+        return HStack {
+            Text("找到 \(shown.count) 笔").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+            Spacer()
+            if out > 0 { Text("支出 ¥\(Money.str(out))").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.sub) }
+            if inc > 0 { Text("收入 ¥\(Money.str(inc))").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.income) }
+        }
+        .padding(.horizontal, 6)
     }
 
     private var header: some View {

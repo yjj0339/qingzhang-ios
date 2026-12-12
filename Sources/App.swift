@@ -41,30 +41,14 @@ struct RootView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            TabView(selection: $tab) {
-                WorkbenchView(tab: $tab) { prefill in
+            if #available(iOS 26.0, *) {
+                NativeTabs(tab: $tab) { prefill in
                     capturePrefill = prefill
                     showCapture = true
                 }
-                .toolbar(.hidden, for: .tabBar)
-                .tag(0)
-                HomeView()
-                    .toolbar(.hidden, for: .tabBar)
-                    .tag(1)
-                StatsView()
-                    .toolbar(.hidden, for: .tabBar)
-                    .tag(2)
-                MineView()
-                    .toolbar(.hidden, for: .tabBar)
-                    .tag(3)
+            } else {
+                legacyTabs
             }
-            .tint(Theme.accent)
-
-            GlassTabBar(tab: $tab) {
-                capturePrefill = []
-                showCapture = true
-            }
-            .ignoresSafeArea(.keyboard)
 
             if locked {
                 LockView { unlock() }
@@ -94,6 +78,37 @@ struct RootView: View {
         }
     }
 
+    /// iOS 18–25：自己画的玻璃底栏
+    @ViewBuilder
+    private var legacyTabs: some View {
+        ZStack(alignment: .bottom) {
+            TabView(selection: $tab) {
+                WorkbenchView(tab: $tab) { prefill in
+                    capturePrefill = prefill
+                    showCapture = true
+                }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(0)
+                HomeView()
+                    .toolbar(.hidden, for: .tabBar)
+                    .tag(1)
+                StatsView()
+                    .toolbar(.hidden, for: .tabBar)
+                    .tag(2)
+                MineView()
+                    .toolbar(.hidden, for: .tabBar)
+                    .tag(3)
+            }
+            .tint(Theme.accent)
+
+            GlassTabBar(tab: $tab) {
+                capturePrefill = []
+                showCapture = true
+            }
+            .ignoresSafeArea(.keyboard)
+        }
+    }
+
     private func unlock() {
         let ctx = LAContext()
         var err: NSError?
@@ -109,6 +124,47 @@ struct RootView: View {
     }
 }
 
+/// iOS 26：系统原生液态玻璃底栏。往下滑自动缩小，右边独立的圆形「说一句」按钮
+@available(iOS 26.0, *)
+struct NativeTabs: View {
+    @Binding var tab: Int
+    let onCapture: ([ParsedItem]) -> Void
+    @State private var lastTab = 0
+    private let micTab = 9
+
+    var body: some View {
+        TabView(selection: $tab) {
+            Tab("工作台", systemImage: "square.grid.2x2.fill", value: 0) {
+                WorkbenchView(tab: $tab, onCapture: onCapture)
+            }
+            Tab("账本", systemImage: "list.bullet.rectangle.portrait", value: 1) {
+                HomeView()
+            }
+            Tab("报告", systemImage: "chart.pie.fill", value: 2) {
+                StatsView()
+            }
+            Tab("我的", systemImage: "person.crop.circle", value: 3) {
+                MineView()
+            }
+            Tab("说一句", systemImage: "mic.fill", value: micTab, role: .search) {
+                FlowBackground()
+            }
+        }
+        .tint(Theme.accent)
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .onChange(of: tab) { old, new in
+            // 点右边的麦克风：不切页，直接弹出「说一句」
+            if new == micTab {
+                tab = old == micTab ? lastTab : old
+                onCapture([])
+            } else {
+                lastTab = new
+            }
+        }
+        .sensoryFeedback(.selection, trigger: tab)
+    }
+}
+
 struct LockView: View {
     let onUnlock: () -> Void
     var body: some View {
@@ -119,7 +175,7 @@ struct LockView: View {
                     .font(.system(size: 34, weight: .semibold))
                     .foregroundStyle(Theme.accent)
                     .frame(width: 84, height: 84)
-                    .glassCard(42)
+                    .glassButton(42)
                 Text("晴账已锁定")
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(Theme.ink)
@@ -202,6 +258,41 @@ enum Demo {
         try? ctx.save()
     }
 
+    static func seedFood(_ ctx: ModelContext, _ r: inout Rng, today: Date) {
+        CalorieProfile.enabled = true
+        CalorieProfile.weightKg = 57.6
+        CalorieProfile.targetKg = 54
+        let menus: [[(String, String, Double)]] = [
+            [("breakfast", "包子", 2), ("breakfast", "豆浆", 1), ("lunch", "牛肉面", 1), ("snack", "拿铁", 1), ("dinner", "米饭", 1), ("dinner", "番茄炒蛋", 1), ("dinner", "炒青菜", 1)],
+            [("breakfast", "鸡蛋", 2), ("breakfast", "牛奶", 1), ("lunch", "黄焖鸡米饭", 1), ("snack", "苹果", 1), ("dinner", "沙拉", 1), ("dinner", "鸡胸肉", 1)],
+            [("breakfast", "煎饼果子", 1), ("lunch", "麻辣烫", 1), ("snack", "奶茶", 1), ("dinner", "饺子", 15)],
+            [("breakfast", "燕麦片", 1), ("breakfast", "酸奶", 1), ("lunch", "米饭", 1), ("lunch", "宫保鸡丁", 1), ("dinner", "汤面", 1), ("snack", "香蕉", 1)]
+        ]
+        let hours: [String: Int] = ["breakfast": 8, "lunch": 12, "snack": 15, "dinner": 19]
+        let cal = Calendar.current
+        let nowH = cal.component(.hour, from: Date())
+        for back in 0..<35 {
+            guard let day = cal.date(byAdding: .day, value: -back, to: today) else { continue }
+            if back > 0 && r.int(100) < 12 { continue }
+            for x in menus[r.int(menus.count)] {
+                let h = hours[x.0] ?? 12
+                if back == 0 && h > max(nowH, 13) { continue }
+                guard let f = FoodDB.find(x.1) else { continue }
+                let g = f.defaultUnit.grams * x.2
+                let m = f.macros(grams: g)
+                ctx.insert(FoodLog(name: f.name, kcal: f.kcal(grams: g), grams: g, protein: m.0, fat: m.1, carb: m.2, meal: x.0,
+                                   date: day.addingTimeInterval(Double(h * 3600 + r.int(2400))), source: ["voice", "photo", "manual"][r.int(3)]))
+            }
+            if r.int(100) < 45 {
+                let ex = [("跑步 30分钟", 280), ("快走 40分钟", 165), ("跳绳 20分钟", 210), ("瑜伽 45分钟", 120)][r.int(4)]
+                ctx.insert(FoodLog(name: ex.0, kcal: ex.1, meal: "exercise", date: day.addingTimeInterval(Double(7 * 3600)), source: "voice"))
+            }
+            if back % 3 == 0 {
+                ctx.insert(WeightLog(day: day, kg: 57.6 + Double(back) * 0.045 + Double(r.int(5)) * 0.06))
+            }
+        }
+    }
+
     static func seedLife(_ ctx: ModelContext, _ r: inout Rng, today: Date) {
         let cal = Calendar.current
         let hs: [(String, String)] = [("喝水", "drop.fill"), ("运动", "figure.run"), ("阅读", "book.fill"), ("早睡", "moon.fill"), ("背单词", "character.book.closed.fill")]
@@ -234,6 +325,7 @@ enum Demo {
         done.done = true
         done.doneAt = Date()
         ctx.insert(done)
+        seedFood(ctx, &r, today: today)
         if let d1 = cal.date(byAdding: .day, value: 18, to: today) { ctx.insert(Countdown(title: "元旦旅行出发", date: d1)) }
         if let d2 = cal.date(byAdding: .day, value: 47, to: today) { ctx.insert(Countdown(title: "妈妈生日", date: d2)) }
     }

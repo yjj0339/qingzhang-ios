@@ -38,6 +38,11 @@ enum Saver {
                 ctx.insert(FocusSession(start: it.date, minutes: max(1, it.minutes), label: it.title.isEmpty ? "专注" : it.title))
             case .countdown:
                 ctx.insert(Countdown(title: it.title, date: it.date.startOfDay))
+            case .food:
+                let meal = it.meal.isEmpty ? Meal.guess(it.date).rawValue : it.meal
+                ctx.insert(FoodLog(name: it.title.isEmpty ? "食物" : it.title, kcal: max(0, it.kcal), grams: it.grams,
+                                   protein: it.protein, fat: it.fat, carb: it.carb, meal: meal, date: it.date,
+                                   source: it.source))
             }
             saved += 1
         }

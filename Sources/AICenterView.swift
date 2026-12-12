@@ -29,6 +29,7 @@ struct AICenterView: View {
                     header
                     nowCard
                     strategyCard
+                    replyCard.id("reply")
                     localCard
                     appleCard
                     cloudCard.id("cloud")
@@ -43,6 +44,9 @@ struct AICenterView: View {
             .onAppear {
                 if Launch.args.contains("-aiScroll") {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { proxy.scrollTo("cloud", anchor: .center) }
+                }
+                if Launch.args.contains("-aiStyle") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { proxy.scrollTo("reply", anchor: .top) }
                 }
             }
             }
@@ -167,6 +171,56 @@ struct AICenterView: View {
             }
         }
         .padding(.vertical, 8)
+        .glassCard(24)
+    }
+
+    // MARK: 回答风格（约束 AI 别啰嗦）
+
+    private var replyCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionTitle("回答风格", "text.alignleft")
+                .padding(.horizontal, -16)
+            Picker("长度", selection: $store.replyLength) {
+                ForEach(ReplyLength.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Text(store.replyLength.detail)
+                .font(.system(size: 12)).foregroundStyle(Theme.sub)
+            Divider().opacity(0.5)
+            Toggle(isOn: $store.plainReply) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("纯文字回答").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
+                    Text("不出现 #、*、--- 这些符号和花哨标题").font(.system(size: 12)).foregroundStyle(Theme.faint)
+                }
+            }
+            .tint(Theme.accent)
+            Divider().opacity(0.5)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("我的额外要求").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
+                TextField("比如：叫我小晴；多用数字说话；不要劝我省钱", text: $store.replyRule, axis: .vertical)
+                    .font(.system(size: 14))
+                    .lineLimit(1...4)
+                    .fieldBox()
+                HStack(spacing: 6) {
+                    ForEach(["说重点", "多用数字", "语气轻松", "别说教"], id: \.self) { chip in
+                        Button {
+                            let r = store.replyRule.trimmingCharacters(in: .whitespaces)
+                            if !r.contains(chip) { store.replyRule = r.isEmpty ? chip : r + "；" + chip }
+                        } label: {
+                            Text("+ " + chip)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Theme.accent)
+                                .padding(.horizontal, 9).padding(.vertical, 5)
+                                .background(Capsule().fill(Theme.accent.opacity(0.1)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            Text("所有聊天、洞察和分析都会遵守这里的设置，回答也会被限制最长字数。")
+                .font(.system(size: 11)).foregroundStyle(Theme.faint)
+        }
+        .padding(16)
         .glassCard(24)
     }
 
@@ -747,6 +801,21 @@ struct ProviderEditor: View {
                                 Text(m).font(.system(size: 12)).foregroundStyle(m.hasPrefix("✓") ? Theme.income : Theme.warn).lineLimit(2)
                             }
                         }
+                    }
+
+                    group("识图模型（拍食物算热量用）") {
+                        TextField(p.preset?.vision == "=" ? "留空 = 用上面的模型" : "比如 glm-4v-flash，留空表示不用", text: Binding(
+                            get: { p.visionModel ?? (p.preset?.vision == "=" ? "" : (p.preset?.vision ?? "")) },
+                            set: { v in
+                                let t = v.trimmingCharacters(in: .whitespaces)
+                                p.visionModel = (p.preset?.vision == "=" && t.isEmpty) ? "=" : t
+                            }))
+                            .font(.system(size: 15, design: .monospaced))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .fieldBox()
+                        Text("拍一张饭菜照片，用这个模型认出是什么、估算份量和热量。需要模型支持看图。")
+                            .font(.system(size: 11)).foregroundStyle(Theme.faint)
                     }
 
                     group("连接测试") {

@@ -75,6 +75,38 @@ final class FocusSession {
     }
 }
 
+/// 吃了什么 / 运动消耗了多少（meal = breakfast / lunch / dinner / snack / exercise）
+@Model
+final class FoodLog {
+    var id: UUID = UUID()
+    var name: String = ""
+    var kcal: Int = 0
+    var grams: Double = 0
+    var protein: Double = 0
+    var fat: Double = 0
+    var carb: Double = 0
+    var meal: String = "snack"
+    var date: Date = Date()
+    var source: String = "manual"     // manual / voice / scan / barcode / label / photo
+    var createdAt: Date = Date()
+    init(name: String, kcal: Int, grams: Double = 0, protein: Double = 0, fat: Double = 0, carb: Double = 0,
+         meal: String, date: Date = Date(), source: String = "manual") {
+        self.id = UUID(); self.name = name; self.kcal = kcal; self.grams = grams
+        self.protein = protein; self.fat = fat; self.carb = carb
+        self.meal = meal; self.date = date; self.source = source; self.createdAt = Date()
+    }
+    var isExercise: Bool { meal == "exercise" }
+}
+
+/// 体重记录（每天一条）
+@Model
+final class WeightLog {
+    var id: UUID = UUID()
+    var day: Date = Date()
+    var kg: Double = 0
+    init(day: Date, kg: Double) { self.id = UUID(); self.day = day; self.kg = kg }
+}
+
 @Model
 final class Countdown {
     var id: UUID = UUID()
@@ -100,7 +132,7 @@ enum Palette {
     static func color(_ i: Int) -> Color { colors[((i % colors.count) + colors.count) % colors.count] }
 }
 
-let allModels: [any PersistentModel.Type] = [Entry.self, TodoItem.self, Habit.self, HabitLog.self, FocusSession.self, Countdown.self]
+let allModels: [any PersistentModel.Type] = [Entry.self, TodoItem.self, Habit.self, HabitLog.self, FocusSession.self, Countdown.self, FoodLog.self, WeightLog.self]
 
 struct Category: Identifiable {
     let id: String
@@ -261,6 +293,12 @@ enum Launch {
     static let args = ProcessInfo.processInfo.arguments
     static var demo: Bool { args.contains("-demo") }
     static var showAdd: Bool { args.contains("-showAdd") }
+    /// 截图测试直接打开某个页面：-calorie / -calStats
+    static var route: [String] {
+        if args.contains("-calStats") { return ["calorie", "calstats"] }
+        if args.contains("-calorie") || args.contains("-foodVoice") || args.contains("-foodLib") || args.contains("-foodGoal") { return ["calorie"] }
+        return []
+    }
     static var tab: Int {
         if let i = args.firstIndex(of: "-tab"), i + 1 < args.count { return Int(args[i + 1]) ?? 0 }
         return 0

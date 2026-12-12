@@ -130,9 +130,66 @@ enum AI {
         }
     }
 
-    /// 旧接口：问一句
+    /// 旧接口：问一句（自动带上回答约束、清掉 Markdown 符号）
     static func ask(system: String, prompt: String, timeout: Double = 20) async -> String? {
-        await complete(.chat, system: system, prompt: prompt)?.0
+        guard let r = await complete(.chat, system: system + "\n" + styleRules, prompt: prompt,
+                                     maxTokens: AIStore.shared.replyLength.maxTokens)?.0 else { return nil }
+        return AIStore.shared.plainReply ? tidy(r) : r
+    }
+
+    // MARK: 回答约束（「我的 → AI 引擎 → 回答风格」里设置）
+
+    static var styleRules: String {
+        let s = AIStore.shared
+        var r = """
+        【回答要求，必须遵守】
+        \(s.replyLength.rule)
+        - 直接回答，不寒暄，不复述问题，不写开场白，不写“总结”“希望对你有帮助”之类的话。
+        - 只根据提供的数据说话；数据里没有的数字、预算分配、计划一律不编。数据是空的就一句话说明，提醒先记几笔。
+        - 金额写成 ¥12.5 这样，能算的要算准。
+        """
+        if s.plainReply {
+            r += "\n- 只用纯文字：不要用 #、*、**、---、表格和 emoji。需要分点时每行一条，用“·”开头。"
+        }
+        let rule = s.replyRule.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !rule.isEmpty { r += "\n- 用户的额外要求（优先遵守）：\(rule)" }
+        return r
+    }
+
+    /// 把模型偶尔还会带出来的 Markdown 符号清掉，变成干净的纯文字
+    static func tidy(_ raw: String) -> String {
+        var out: [String] = []
+        for var line in raw.components(separatedBy: "\n") {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if t.range(of: "^([-*_=]\\s*){3,}$", options: .regularExpression) != nil { continue }   // --- *** 分割线
+            if t.hasPrefix("|") { line = t.replacingOccurrences(of: "|", with: " ").trimmingCharacters(in: .whitespaces) }  // 表格
+            if line.range(of: "^\\s*[-:| ]+$", options: .regularExpression) != nil { continue }
+            line = line.replacingOccurrences(of: "^\\s*#{1,6}\\s*", with: "", options: .regularExpression)
+            line = line.replacingOccurrences(of: "^\\s*[-*+]\\s+", with: "· ", options: .regularExpression)
+            line = line.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "__", with: "")
+            line = line.replacingOccurrences(of: "`", with: "")
+            // 标题里的装饰 emoji（🎯 📊 🧠 …）
+            line = String(String.UnicodeScalarView(line.unicodeScalars.filter { u in
+                if u.value == 0xFE0F || u.value == 0x200D { return false }
+                if u.value >= 0x1F000 { return false }
+                if u.value >= 0x2600 && u.value < 0x2800 && u.properties.isEmoji { return false }
+                return true
+            }))
+            line = line.trimmingCharacters(in: .whitespaces)
+            if line.hasSuffix("：") || line.hasSuffix(":"), line.count <= 8 { continue }   // “今日建议：”这种空标题
+            if line.isEmpty { if out.last?.isEmpty == false { out.append("") }; continue }
+            out.append(line)
+        }
+        while out.last?.isEmpty == true { out.removeLast() }
+        return out.joined(separator: "\n")
+    }
+
+    /// 卡片里只放得下几行：超出的截掉
+    static func clip(_ s: String, lines: Int, chars: Int) -> String {
+        let ls = s.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.prefix(lines)
+        var r = ls.joined(separator: "\n")
+        if r.count > chars { r = String(r.prefix(chars)) + "…" }
+        return r
     }
 
     private static func noteOK(_ p: CloudProvider, _ t0: Date) {
@@ -153,6 +210,9 @@ enum AI {
         let date: String?
         let count: Int?
         let minutes: Int?
+        let kcal: Double?
+        let grams: Double?
+        let meal: String?
     }
 
     static var parseSystem: String {
@@ -161,7 +221,7 @@ enum AI {
         let inc = Cats.incomeList.map { "\($0.id)=\($0.name)" }.joined(separator: ",")
         return """
         你是记账和生活助理。把用户说的话拆成多条记录，只输出一个 JSON 数组，不要任何解释，不要代码块标记。
-        每条：{"kind":"expense|income|todo|habit|focus|countdown","amount":数字或null,"category":"分类id","title":"简短标题(2-8字)","date":"yyyy-MM-dd HH:mm","count":次数,"minutes":分钟}
+        每条：{"kind":"expense|income|todo|habit|focus|countdown|food","amount":数字或null,"category":"分类id","title":"简短标题(2-8字)","date":"yyyy-MM-dd HH:mm","count":次数,"minutes":分钟,"kcal":千卡,"grams":克,"meal":"breakfast|lunch|dinner|snack|exercise"}
         支出分类id：\(exp)
         收入分类id：\(inc)
         规则：
@@ -169,6 +229,8 @@ enum AI {
         - 金额是人民币元，“三十五”=35，“八块五”=8.5，“一万二”=12000。
         - habit 的 title 用习惯名（喝水/跑步/阅读/早睡…），count 是次数；focus 填 minutes；todo 的 date 是要做的时间；countdown 的 date 是那一天。
         - 没说日期就是今天；“昨天”“上周五”要换算成具体日期。
+        - 说“吃了/喝了什么”但没说钱 → 每样食物一条 food，title 写食物名，按常见份量估 grams 和 kcal，meal 写哪一顿；没说钱的吃喝不要记成 expense 或 todo。
+        - “午饭35”“奶茶18块”这种带钱的是 expense\(CalorieProfile.enabled ? "；如果同时说了“吃了/喝了”，再额外加一条 food" : "")。\(CalorieProfile.enabled ? "\n- 跑步、游泳等运动带时长或距离时，除了 habit，再加一条 food：meal 为 exercise，title 写“跑步 30分钟”，kcal 是消耗（体重约 \(Int(CalorieProfile.weightKg)) 公斤）。" : "")
         现在是 \(f.string(from: Date()))。
         例：输入“午饭三十五，明天下午三点开会” → [{"kind":"expense","amount":35,"category":"food","title":"午饭","date":"\(Fmt.make("yyyy-MM-dd").string(from: Date())) 12:00","count":1,"minutes":0},{"kind":"todo","amount":null,"category":"other","title":"开会","date":"\(Fmt.make("yyyy-MM-dd").string(from: Date().addingTimeInterval(86400))) 15:00","count":1,"minutes":0}]
         """
@@ -203,6 +265,20 @@ enum AI {
             if kind == .income { it.category = Cats.incomeList.contains { $0.id == cat } ? cat : SmartParser.category(for: it.title, income: true) }
             if (kind == .expense || kind == .income) && it.cents <= 0 { return nil }
             if kind == .focus && it.minutes <= 0 { return nil }
+            if kind == .food {
+                it.title = it.title.isEmpty ? "食物" : it.title
+                it.grams = max(0, r.grams ?? 0)
+                it.kcal = Int((r.kcal ?? 0).rounded())
+                it.meal = Meal(rawValue: r.meal ?? "")?.rawValue ?? Meal.guess(it.date).rawValue
+                it.hasTime = true
+                if it.meal != Meal.exercise.rawValue, let f = FoodDB.find(it.title) {
+                    if it.grams <= 0 { it.grams = f.defaultUnit.grams }
+                    it.kcal = f.kcal(grams: it.grams)
+                    let m = f.macros(grams: it.grams)
+                    it.protein = m.0; it.fat = m.1; it.carb = m.2
+                }
+                if it.kcal <= 0 && it.meal != Meal.exercise.rawValue { it.needsCheck = true }
+            }
             return it
         }
         return items.isEmpty ? nil : items

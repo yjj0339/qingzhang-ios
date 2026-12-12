@@ -38,6 +38,7 @@ struct ProviderPreset: Identifiable {
     var extraBody: String = ""      // 额外请求参数（JSON）
     var region: String = "国内"
     var color: Color = Theme.accent
+    var vision: String = ""         // 能看图的模型（拍食物用）；"=" 表示和聊天模型相同
     var initial: String { String(name.prefix(1)) }
 }
 
@@ -49,22 +50,22 @@ enum Presets {
         ProviderPreset(id: "zhipu", name: "智谱 GLM", baseURL: "https://open.bigmodel.cn/api/paas/v4",
                        models: ["glm-4-flash", "glm-4-flash-250414", "glm-4-air", "glm-4-plus", "glm-4.5-air", "glm-4.5"],
                        keyURL: "https://open.bigmodel.cn/usercenter/apikeys", tag: "有免费模型",
-                       color: Color(red: 0.20, green: 0.45, blue: 0.95)),
+                       color: Color(red: 0.20, green: 0.45, blue: 0.95), vision: "glm-4v-flash"),
         ProviderPreset(id: "qwen", name: "通义千问", baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
                        models: ["qwen-plus", "qwen-turbo", "qwen-max", "qwen-long", "qwen3-235b-a22b"],
                        keyURL: "https://bailian.console.aliyun.com/?apiKey=1", tag: "新用户送额度",
-                       extraBody: "{\"enable_thinking\": false}", color: Color(red: 0.42, green: 0.32, blue: 0.95)),
+                       extraBody: "{\"enable_thinking\": false}", color: Color(red: 0.42, green: 0.32, blue: 0.95), vision: "qwen-vl-max"),
         ProviderPreset(id: "doubao", name: "豆包", baseURL: "https://ark.cn-beijing.volces.com/api/v3",
                        models: ["doubao-seed-1-6-250615", "doubao-seed-1-6-flash-250615", "doubao-1-5-pro-32k-250115", "doubao-1-5-lite-32k-250115"],
                        keyURL: "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey", tag: "新用户送额度",
-                       note: "模型名也可以填方舟控制台里 ep- 开头的接入点 ID", color: Color(red: 0.16, green: 0.55, blue: 0.98)),
+                       note: "模型名也可以填方舟控制台里 ep- 开头的接入点 ID", color: Color(red: 0.16, green: 0.55, blue: 0.98), vision: "doubao-1-5-vision-pro-32k-250115"),
         ProviderPreset(id: "kimi", name: "Kimi", baseURL: "https://api.moonshot.cn/v1",
                        models: ["moonshot-v1-8k", "moonshot-v1-32k", "kimi-latest", "kimi-k2-0711-preview"],
-                       keyURL: "https://platform.moonshot.cn/console/api-keys", color: Color(red: 0.12, green: 0.12, blue: 0.18)),
+                       keyURL: "https://platform.moonshot.cn/console/api-keys", color: Color(red: 0.12, green: 0.12, blue: 0.18), vision: "moonshot-v1-8k-vision-preview"),
         ProviderPreset(id: "siliconflow", name: "硅基流动", baseURL: "https://api.siliconflow.cn/v1",
                        models: ["Qwen/Qwen2.5-7B-Instruct", "THUDM/glm-4-9b-chat", "Qwen/Qwen3-8B", "deepseek-ai/DeepSeek-V3", "deepseek-ai/DeepSeek-R1"],
                        keyURL: "https://cloud.siliconflow.cn/account/ak", tag: "多个免费模型",
-                       color: Color(red: 0.49, green: 0.30, blue: 0.95)),
+                       color: Color(red: 0.49, green: 0.30, blue: 0.95), vision: "Qwen/Qwen2.5-VL-72B-Instruct"),
         ProviderPreset(id: "qianfan", name: "文心一言", baseURL: "https://qianfan.baidubce.com/v2",
                        models: ["ernie-4.5-turbo-32k", "ernie-speed-128k", "ernie-lite-8k", "ernie-4.0-turbo-8k"],
                        keyURL: "https://console.bce.baidu.com/iam/#/iam/apikey/list", tag: "有免费模型",
@@ -72,13 +73,13 @@ enum Presets {
         ProviderPreset(id: "hunyuan", name: "腾讯混元", baseURL: "https://api.hunyuan.cloud.tencent.com/v1",
                        models: ["hunyuan-lite", "hunyuan-turbo", "hunyuan-standard", "hunyuan-large"],
                        keyURL: "https://console.cloud.tencent.com/hunyuan/api-key", tag: "lite 免费",
-                       color: Color(red: 0.10, green: 0.55, blue: 0.95)),
+                       color: Color(red: 0.10, green: 0.55, blue: 0.95), vision: "hunyuan-vision"),
         ProviderPreset(id: "minimax", name: "MiniMax", baseURL: "https://api.minimaxi.com/v1",
                        models: ["MiniMax-M1", "MiniMax-Text-01"], keyURL: "https://platform.minimaxi.com/user-center/basic-information/interface-key",
                        color: Color(red: 0.93, green: 0.27, blue: 0.40)),
         ProviderPreset(id: "stepfun", name: "阶跃星辰", baseURL: "https://api.stepfun.com/v1",
                        models: ["step-1-8k", "step-1-flash", "step-2-16k"], keyURL: "https://platform.stepfun.com/interface-key",
-                       color: Color(red: 0.20, green: 0.70, blue: 0.62)),
+                       color: Color(red: 0.20, green: 0.70, blue: 0.62), vision: "step-1v-8k"),
         ProviderPreset(id: "spark", name: "讯飞星火", baseURL: "https://spark-api-open.xf-yun.com/v1",
                        models: ["lite", "generalv3.5", "4.0Ultra", "max-32k"], keyURL: "https://console.xfyun.cn/services/cbm",
                        tag: "lite 免费", note: "密钥填控制台里的 APIPassword", color: Color(red: 0.12, green: 0.48, blue: 0.96)),
@@ -90,26 +91,26 @@ enum Presets {
                        color: Color(red: 0.95, green: 0.55, blue: 0.20)),
         ProviderPreset(id: "openai", name: "OpenAI", baseURL: "https://api.openai.com/v1",
                        models: ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"], keyURL: "https://platform.openai.com/api-keys",
-                       region: "海外", color: Color(red: 0.06, green: 0.64, blue: 0.50)),
+                       region: "海外", color: Color(red: 0.06, green: 0.64, blue: 0.50), vision: "="),
         ProviderPreset(id: "anthropic", name: "Claude", baseURL: "https://api.anthropic.com", proto: .anthropic, auth: .xApiKey,
                        models: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"], keyURL: "https://console.anthropic.com/settings/keys",
-                       region: "海外", color: Color(red: 0.85, green: 0.47, blue: 0.34)),
+                       region: "海外", color: Color(red: 0.85, green: 0.47, blue: 0.34), vision: "="),
         ProviderPreset(id: "gemini", name: "Google Gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
                        models: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"], keyURL: "https://aistudio.google.com/apikey",
-                       tag: "有免费额度", region: "海外", color: Color(red: 0.26, green: 0.52, blue: 0.96)),
+                       tag: "有免费额度", region: "海外", color: Color(red: 0.26, green: 0.52, blue: 0.96), vision: "="),
         ProviderPreset(id: "xai", name: "xAI Grok", baseURL: "https://api.x.ai/v1",
                        models: ["grok-3-mini", "grok-3", "grok-4"], keyURL: "https://console.x.ai", region: "海外",
                        color: Color(red: 0.10, green: 0.10, blue: 0.12)),
         ProviderPreset(id: "mistral", name: "Mistral", baseURL: "https://api.mistral.ai/v1",
                        models: ["mistral-small-latest", "mistral-large-latest"], keyURL: "https://console.mistral.ai/api-keys",
-                       region: "海外", color: Color(red: 0.98, green: 0.50, blue: 0.10)),
+                       region: "海外", color: Color(red: 0.98, green: 0.50, blue: 0.10), vision: "pixtral-large-latest"),
         ProviderPreset(id: "groq", name: "Groq", baseURL: "https://api.groq.com/openai/v1",
                        models: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"], keyURL: "https://console.groq.com/keys",
-                       tag: "有免费额度", region: "海外", color: Color(red: 0.95, green: 0.35, blue: 0.25)),
+                       tag: "有免费额度", region: "海外", color: Color(red: 0.95, green: 0.35, blue: 0.25), vision: "meta-llama/llama-4-scout-17b-16e-instruct"),
         ProviderPreset(id: "openrouter", name: "OpenRouter", baseURL: "https://openrouter.ai/api/v1",
                        models: ["openai/gpt-4o-mini", "anthropic/claude-sonnet-5-5", "google/gemini-2.5-flash", "deepseek/deepseek-chat"],
                        keyURL: "https://openrouter.ai/keys", tag: "一个密钥用几百个模型", region: "海外",
-                       color: Color(red: 0.40, green: 0.40, blue: 0.50)),
+                       color: Color(red: 0.40, green: 0.40, blue: 0.50), vision: "="),
         ProviderPreset(id: "ollama", name: "Ollama", baseURL: "http://192.168.1.100:11434/v1", auth: .none,
                        models: ["qwen3:8b", "qwen2.5:7b", "llama3.1:8b"], tag: "完全免费",
                        note: "把地址里的 IP 换成你电脑的局域网 IP，电脑上要设置 OLLAMA_HOST=0.0.0.0", region: "本地网络",
@@ -144,12 +145,19 @@ struct CloudProvider: Codable, Identifiable, Equatable {
     var lastLatencyMs: Int? = nil
     var lastError: String? = nil
     var cachedModels: [String] = []
+    var visionModel: String? = nil      // nil = 用预设的；"" = 不用识图
 
     var key: String { Keychain.get("provider." + id.uuidString) ?? "" }
     var hasKey: Bool { auth == .none || !key.isEmpty }
     var usable: Bool { enabled && hasKey && !model.isEmpty && URL(string: baseURL) != nil }
     var preset: ProviderPreset? { Presets.get(presetID) }
     var color: Color { preset?.color ?? Theme.accent }
+    /// 拍食物时用哪个模型看图
+    var visionModelName: String {
+        let v = visionModel ?? (preset?.vision ?? "")
+        return v == "=" ? model : v
+    }
+    var canSee: Bool { usable && !visionModelName.isEmpty }
     var shortLabel: String { "\(name.components(separatedBy: "（").first ?? name) · \(model)" }
 
     static func from(_ p: ProviderPreset) -> CloudProvider {
@@ -187,6 +195,40 @@ enum AIStrategy: String, CaseIterable, Identifiable {
     }
 }
 
+/// AI 回答的长短（全局约束，所有聊天和分析都遵守）
+enum ReplyLength: String, CaseIterable, Identifiable {
+    case brief, concise, detailed
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .brief: return "极简"
+        case .concise: return "简洁"
+        case .detailed: return "详细"
+        }
+    }
+    var detail: String {
+        switch self {
+        case .brief: return "一两句话说完，像朋友发微信"
+        case .concise: return "先给结论，最多三条要点"
+        case .detailed: return "需要时展开讲，但不说空话"
+        }
+    }
+    var rule: String {
+        switch self {
+        case .brief: return "- 回答控制在 1～2 句话、60 字以内，能一句说清就一句。"
+        case .concise: return "- 回答控制在 4 行、120 字以内：先一句结论，再最多 3 条要点。"
+        case .detailed: return "- 回答控制在 300 字以内，可以分点，但每点都要具体。"
+        }
+    }
+    var maxTokens: Int {
+        switch self {
+        case .brief: return 200
+        case .concise: return 420
+        case .detailed: return 900
+        }
+    }
+}
+
 final class AIStore: ObservableObject {
     static let shared = AIStore()
     private let key = "cloudProviders.v1"
@@ -195,6 +237,10 @@ final class AIStore: ObservableObject {
     @Published var strategy: AIStrategy = .smart { didSet { UserDefaults.standard.set(strategy.rawValue, forKey: "aiStrategy") } }
     @Published var useAppleAI: Bool = true { didSet { UserDefaults.standard.set(useAppleAI, forKey: "useAppleAI") } }
     @Published var aiForScreenshots: Bool = true { didSet { UserDefaults.standard.set(aiForScreenshots, forKey: "aiForScreenshots") } }
+    @Published var replyLength: ReplyLength = .concise { didSet { UserDefaults.standard.set(replyLength.rawValue, forKey: "aiReplyLength") } }
+    @Published var plainReply: Bool = true { didSet { UserDefaults.standard.set(plainReply, forKey: "aiPlainReply") } }
+    @Published var replyRule: String = "" { didSet { UserDefaults.standard.set(replyRule, forKey: "aiReplyRule") } }
+    @Published var aiForFood: Bool = true { didSet { UserDefaults.standard.set(aiForFood, forKey: "aiForFood") } }
 
     private init() {
         if let d = UserDefaults.standard.data(forKey: key), let list = try? JSONDecoder().decode([CloudProvider].self, from: d) {
@@ -203,6 +249,10 @@ final class AIStore: ObservableObject {
         strategy = AIStrategy(rawValue: UserDefaults.standard.string(forKey: "aiStrategy") ?? "") ?? .smart
         if UserDefaults.standard.object(forKey: "useAppleAI") != nil { useAppleAI = UserDefaults.standard.bool(forKey: "useAppleAI") }
         if UserDefaults.standard.object(forKey: "aiForScreenshots") != nil { aiForScreenshots = UserDefaults.standard.bool(forKey: "aiForScreenshots") }
+        replyLength = ReplyLength(rawValue: UserDefaults.standard.string(forKey: "aiReplyLength") ?? "") ?? .concise
+        if UserDefaults.standard.object(forKey: "aiPlainReply") != nil { plainReply = UserDefaults.standard.bool(forKey: "aiPlainReply") }
+        replyRule = UserDefaults.standard.string(forKey: "aiReplyRule") ?? ""
+        if UserDefaults.standard.object(forKey: "aiForFood") != nil { aiForFood = UserDefaults.standard.bool(forKey: "aiForFood") }
         migrateOldKey()
     }
 

@@ -18,6 +18,10 @@ jobs:
         continue-on-error: true
         run: |
           swiftc -O -o /tmp/bt Sources/BillParser.swift Sources/SmartParser.swift tools/parsertest/stub.swift tools/billtest/main.swift && /tmp/bt tools/billtest/fixtures
+      - name: Food parser test
+        continue-on-error: true
+        run: |
+          swiftc -O -o /tmp/ft Sources/FoodDB.swift Sources/FoodParser.swift Sources/SmartParser.swift tools/parsertest/stub.swift tools/foodtest/main.swift && /tmp/ft
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
@@ -73,6 +77,13 @@ jobs:
           shoot 12-ai-picker -tab 3 -aiCenter -aiPicker
           shoot 13-ai-editor -tab 3 -aiCenter -aiEditor
           shoot 14-ai-cloud -tab 3 -aiCenter -aiScroll
+          shoot 15-calorie -tab 0 -calorie
+          shoot 16-cal-stats -tab 0 -calStats
+          shoot 17-food-voice -tab 0 -foodVoice
+          shoot 18-food-lib -tab 0 -foodLib
+          shoot 19-food-goal -tab 0 -foodGoal
+          shoot 20-search -tab 1 -search
+          shoot 21-ai-style -tab 3 -aiCenter -aiStyle
           # 第一次打开（没有任何数据）的样子
           plain() {
             name=$1; shift

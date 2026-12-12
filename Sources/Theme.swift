@@ -50,17 +50,18 @@ struct FlowBackground: View {
     }
 }
 
-// 毛玻璃卡片：iOS 26 起用系统液态玻璃，旧系统用磨砂材质
+// 玻璃卡片：iOS 26 起用系统原生「液态玻璃」（会折射背后的流动背景、按下有弹性高光），旧系统用磨砂材质
 struct GlassCardModifier: ViewModifier {
     var radius: CGFloat
+    var interactive = false
+    var tint: Color? = nil
     @ViewBuilder
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         if #available(iOS 26.0, *) {
             content
-                .background(shape.fill(Color.white.opacity(0.42)))
-                .glassEffect(.regular, in: shape)
-                .shadow(color: Color(red: 0.2, green: 0.35, blue: 0.7).opacity(0.07), radius: 18, x: 0, y: 8)
+                .glassEffect(Glass.regular.tint(tint.map { $0.opacity(0.16) } ?? Color.white.opacity(0.30)).interactive(interactive), in: shape)
+                .shadow(color: Color(red: 0.2, green: 0.35, blue: 0.7).opacity(0.05), radius: 14, x: 0, y: 6)
         } else {
             content
                 .background(.ultraThinMaterial, in: shape)
@@ -73,6 +74,23 @@ struct GlassCardModifier: ViewModifier {
 
 extension View {
     func glassCard(_ radius: CGFloat = 26) -> some View { modifier(GlassCardModifier(radius: radius)) }
+    /// 能点的玻璃（按钮、胶囊）：iOS 26 上按下去会有液态玻璃的弹性和高光
+    func glassButton(_ radius: CGFloat = 999, tint: Color? = nil) -> some View {
+        modifier(GlassCardModifier(radius: radius, interactive: true, tint: tint))
+    }
+}
+
+/// 一组挨着的玻璃按钮：iOS 26 上放进同一个 GlassEffectContainer，靠近时会像水滴一样融合
+struct GlassGroup<Content: View>: View {
+    var spacing: CGFloat = 12
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: spacing) { content() }
+        } else {
+            content()
+        }
+    }
 }
 
 struct CatIcon: View {

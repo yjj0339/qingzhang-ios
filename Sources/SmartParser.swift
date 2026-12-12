@@ -1,7 +1,7 @@
 import Foundation
 
 enum ItemKind: String, Codable, CaseIterable {
-    case expense, income, todo, habit, focus, countdown
+    case expense, income, todo, habit, focus, countdown, food
 
     var label: String {
         switch self {
@@ -11,6 +11,7 @@ enum ItemKind: String, Codable, CaseIterable {
         case .habit: return "打卡"
         case .focus: return "专注"
         case .countdown: return "倒数日"
+        case .food: return "热量"
         }
     }
     var symbol: String {
@@ -21,6 +22,7 @@ enum ItemKind: String, Codable, CaseIterable {
         case .habit: return "flame.fill"
         case .focus: return "timer"
         case .countdown: return "hourglass"
+        case .food: return "fork.knife"
         }
     }
 }
@@ -39,6 +41,14 @@ struct ParsedItem: Identifiable, Equatable {
     var source: String = "voice"
     var fingerprint: String = ""
     var merchant: String = ""
+    // 热量打卡用
+    var kcal: Int = 0
+    var grams: Double = 0
+    var protein: Double = 0
+    var fat: Double = 0
+    var carb: Double = 0
+    var meal: String = ""
+    var needsCheck = false          // 食物库里没有、热量是估的
 }
 
 enum SmartParser {

@@ -10,6 +10,8 @@ enum Backup {
     struct L: Codable { var habitID: UUID; var day: Date; var count: Int }
     struct F: Codable { var start: Date; var minutes: Int; var label: String }
     struct C: Codable { var id: UUID; var title: String; var date: Date; var symbol: String; var createdAt: Date }
+    struct FD: Codable { var id: UUID; var name: String; var kcal: Int; var grams: Double; var protein: Double; var fat: Double; var carb: Double; var meal: String; var date: Date; var source: String }
+    struct W: Codable { var day: Date; var kg: Double }
 
     struct File: Codable {
         var app = "晴账"
@@ -21,6 +23,8 @@ enum Backup {
         var logs: [L] = []
         var focus: [F] = []
         var countdowns: [C] = []
+        var foods: [FD]? = nil
+        var weights: [W]? = nil
         var memory: [String: String] = [:]
         var budget: Int = 0
     }
@@ -42,6 +46,10 @@ enum Backup {
         f.countdowns = ((try? ctx.fetch(FetchDescriptor<Countdown>())) ?? []).map {
             C(id: $0.id, title: $0.title, date: $0.date, symbol: $0.symbol, createdAt: $0.createdAt)
         }
+        f.foods = ((try? ctx.fetch(FetchDescriptor<FoodLog>())) ?? []).map {
+            FD(id: $0.id, name: $0.name, kcal: $0.kcal, grams: $0.grams, protein: $0.protein, fat: $0.fat, carb: $0.carb, meal: $0.meal, date: $0.date, source: $0.source)
+        }
+        f.weights = ((try? ctx.fetch(FetchDescriptor<WeightLog>())) ?? []).map { W(day: $0.day, kg: $0.kg) }
         f.memory = MerchantMemory.all
         f.budget = UserDefaults.standard.integer(forKey: "budgetYuan")
         return f
@@ -110,6 +118,16 @@ enum Backup {
             let x = Countdown(title: c.title, date: c.date, symbol: c.symbol)
             x.id = c.id; x.createdAt = c.createdAt
             ctx.insert(x); added += 1
+        }
+        let haveFD = Set(((try? ctx.fetch(FetchDescriptor<FoodLog>())) ?? []).map { $0.id })
+        for x in f.foods ?? [] where !haveFD.contains(x.id) {
+            let l = FoodLog(name: x.name, kcal: x.kcal, grams: x.grams, protein: x.protein, fat: x.fat, carb: x.carb, meal: x.meal, date: x.date, source: x.source)
+            l.id = x.id
+            ctx.insert(l); added += 1
+        }
+        let haveW = Set(((try? ctx.fetch(FetchDescriptor<WeightLog>())) ?? []).map { $0.day.timeIntervalSince1970 })
+        for w in f.weights ?? [] where !haveW.contains(w.day.timeIntervalSince1970) {
+            ctx.insert(WeightLog(day: w.day, kg: w.kg)); added += 1
         }
         var mem = MerchantMemory.all
         for (k, v) in f.memory where mem[k] == nil { mem[k] = v }

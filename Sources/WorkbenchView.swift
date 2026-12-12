@@ -14,6 +14,12 @@ struct WorkbenchView: View {
     @Query private var logs: [HabitLog]
     @Query(sort: \FocusSession.start, order: .reverse) private var sessions: [FocusSession]
     @Query(sort: \Countdown.date) private var countdowns: [Countdown]
+    @Query(sort: \FoodLog.date, order: .reverse) private var foods: [FoodLog]
+    @State private var path: [String] = Launch.route
+    // 热量目标改了，工作台跟着刷新
+    @AppStorage("kc.manual") private var kcManual = 0
+    @AppStorage("kc.goal") private var kcGoal = -1
+    @AppStorage("kc.weight") private var kcWeight = 58.0
     @AppStorage("budgetYuan") private var budgetYuan: Int = 5000
 
     @State private var aiText: String? = nil
@@ -38,7 +44,7 @@ struct WorkbenchView: View {
     private var nextCountdown: Countdown? { countdowns.first { $0.daysLeft >= 0 } }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ZStack {
                 FlowBackground()
                 ScrollView {
@@ -51,6 +57,7 @@ struct WorkbenchView: View {
                             focusTile
                         }
                         habitTile
+                        calorieTile
                         todoTile
                         HStack(spacing: 14) {
                             countdownTile
@@ -69,6 +76,8 @@ struct WorkbenchView: View {
                 case "todo": TodoView()
                 case "habit": HabitView()
                 case "focus": FocusView()
+                case "calorie": CalorieView()
+                case "calstats": CalorieStatsView()
                 default: CountdownView()
                 }
             }
@@ -109,11 +118,11 @@ struct WorkbenchView: View {
                 }
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.accent)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 7)
-                .glassCard(16)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .glassButton(18, tint: Theme.accent)
             }
-            .buttonStyle(KeyPress())
+            .buttonStyle(.plain)
         }
         .padding(.top, 4)
     }
@@ -171,8 +180,8 @@ struct WorkbenchView: View {
                         }
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.accent)
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Capsule().fill(Theme.accent.opacity(0.1)))
+                        .padding(.horizontal, 11).padding(.vertical, 6)
+                        .glassButton(14, tint: Theme.accent)
                     }
                     .buttonStyle(.plain)
                     .disabled(aiLoading)
@@ -218,13 +227,34 @@ struct WorkbenchView: View {
     }
 
     private func askAI() {
+        // 什么数据都没有时，不浪费一次 AI：直接给本地提示
+        if entries.isEmpty && todos.isEmpty && logs.isEmpty && sessions.isEmpty && !CalorieStats.hasAnyFood {
+            withAnimation { aiText = "· 还没有数据，先说一句「午饭35」记第一笔吧\n· 记几天后，这里会帮你找出花钱和作息的规律" }
+            return
+        }
         aiLoading = true
         let ctxText = Insights.contextText(entries: entries, budgetYuan: budgetYuan, todos: todos, habits: habits, logs: logs, sessions: sessions)
+        let system = """
+        你是生活和理财助理。根据用户数据写今天最值得注意的 3 条提醒。
+        硬性要求：
+        - 正好 3 行，每行以“·”开头，每行不超过 26 个字。
+        - 只说数据里看得出来的事，带上具体数字；某项是 0 或没有数据就别提它。
+        - 不编预算分配、不编计划，不要标题、开场白、总结。
+        - 纯文字，不要 #、*、---、emoji。
+        \(AIStore.shared.replyRule.isEmpty ? "" : "- 用户的额外要求：" + AIStore.shared.replyRule)
+        """
         Task {
-            let r = await AI.ask(system: "你是贴心又专业的生活和理财助理。根据数据给出 3 条具体、可执行、温和的建议，每条一行，用“·”开头，总共不超过 120 字。", prompt: ctxText)
+            let r = await AI.complete(.chat, system: system, prompt: ctxText, maxTokens: 180, temperature: 0.3)?.0
             await MainActor.run {
                 aiLoading = false
-                withAnimation { aiText = r ?? "AI 暂时没有回应，稍后再试。" }
+                if let r {
+                    let lines = AI.tidy(r).components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+                        .filter { !$0.isEmpty }
+                        .map { $0.hasPrefix("·") ? $0 : "· " + $0 }
+                    withAnimation { aiText = AI.clip(lines.joined(separator: "\n"), lines: 3, chars: 120) }
+                } else {
+                    withAnimation { aiText = "AI 暂时没有回应，稍后再试。" }
+                }
             }
         }
     }
@@ -339,6 +369,50 @@ struct WorkbenchView: View {
         }
         .padding(16)
         .glassCard(24)
+    }
+
+    private var calorieTile: some View {
+        let today = CalorieStats.onDay(Array(foods.prefix(400)), Date())
+        let eat = CalorieStats.intake(today), burn = CalorieStats.burned(today)
+        _ = (kcManual, kcGoal, kcWeight)
+        let target = CalorieProfile.target
+        let left = target - eat + burn
+        let ratio = target > 0 ? Double(eat - burn) / Double(target) : 0
+        let tint = Color(red: 1.0, green: 0.55, blue: 0.35)
+        return NavigationLink(value: "calorie") {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().stroke(Theme.ink.opacity(0.07), lineWidth: 7)
+                    Circle().trim(from: 0, to: min(1, max(0, ratio)))
+                        .stroke(ratio > 1 ? AnyShapeStyle(Theme.warn) : AnyShapeStyle(AngularGradient(colors: [Color(red: 1.0, green: 0.72, blue: 0.35), tint], center: .center)),
+                                style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Image(systemName: "fork.knife").font(.system(size: 15, weight: .bold)).foregroundStyle(tint)
+                }
+                .frame(width: 54, height: 54)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text("热量").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.sub)
+                        if burn > 0 { Text("运动 -\(burn)").font(.system(size: 11, weight: .medium)).foregroundStyle(Meal.exercise.color) }
+                    }
+                    if eat == 0 && burn == 0 {
+                        Text("说一句或拍一下，记今天吃了什么")
+                            .font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.ink.opacity(0.8))
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text(left >= 0 ? "还能吃" : "超出").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.sub)
+                            Text("\(abs(left))").font(Theme.money(24)).foregroundStyle(left >= 0 ? Theme.ink : Theme.warn)
+                            Text("千卡 · 已吃 \(eat)").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.sub)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.faint)
+            }
+            .padding(16)
+            .glassCard(24)
+        }
+        .buttonStyle(.plain)
     }
 
     private var todoTile: some View {

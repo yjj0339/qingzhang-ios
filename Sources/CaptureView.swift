@@ -357,7 +357,7 @@ struct CaptureView: View {
     private func handleText(_ text: String, replaceLast: Bool) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        let quick = applyMemory(SmartParser.parse(t))
+        let quick = applyMemory(Recognizer.parse(t))
         withAnimation(.snappy) {
             if replaceLast { items.removeAll { lastBatch.contains($0.id) } }
             items += quick
@@ -477,6 +477,7 @@ struct ParsedCard: View {
         case .habit: return Color(red: 1.0, green: 0.47, blue: 0.63)
         case .focus: return Color(red: 0.63, green: 0.47, blue: 1.0)
         case .countdown: return Color(red: 0.27, green: 0.75, blue: 0.90)
+        case .food: return (Meal(rawValue: item.meal) ?? .snack).color
         }
     }
     private var icon: String {
@@ -493,6 +494,13 @@ struct ParsedCard: View {
         case .habit: return "打卡 \(item.count) 次 · " + Fmt.dayTitle(item.date)
         case .focus: return "\(item.minutes) 分钟"
         case .countdown: return df.string(from: item.date)
+        case .food:
+            let m = Meal(rawValue: item.meal) ?? Meal.guess(item.date)
+            if m == .exercise { return "运动消耗 · " + Fmt.dayTitle(item.date) }
+            var s = m.label
+            if item.grams > 0 { s += " · \(Int(item.grams.rounded()))克" }
+            if item.needsCheck { s += " · 热量待确认" }
+            return s
         }
     }
 
@@ -517,6 +525,15 @@ struct ParsedCard: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
+            if item.kind == .food {
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(item.kcal > 0 ? (item.meal == "exercise" ? "-" : "") + "\(item.kcal)" : "?")
+                        .font(Theme.money(18))
+                        .foregroundStyle(item.kcal > 0 ? Theme.ink : Theme.warn)
+                        .monospacedDigit()
+                    Text("千卡").font(.system(size: 9)).foregroundStyle(Theme.faint)
+                }
+            }
             if item.kind == .expense || item.kind == .income {
                 Text((item.kind == .income ? "+" : "-") + Money.str(item.cents))
                     .font(Theme.money(18))
@@ -627,6 +644,28 @@ struct EditParsedSheet: View {
                                         .keyboardType(.decimalPad)
                                         .multilineTextAlignment(.trailing)
                                         .font(Theme.money(20))
+                                }
+                            }
+                            if item.kind == .food {
+                                Divider().padding(.leading, 16)
+                                row("热量") {
+                                    TextField("千卡", value: $item.kcal, format: .number)
+                                        .keyboardType(.numberPad)
+                                        .multilineTextAlignment(.trailing)
+                                        .font(Theme.money(20))
+                                }
+                                Divider().padding(.leading, 16)
+                                row("份量") {
+                                    TextField("克", value: $item.grams, format: .number)
+                                        .keyboardType(.decimalPad)
+                                        .multilineTextAlignment(.trailing)
+                                }
+                                Divider().padding(.leading, 16)
+                                row("哪一顿") {
+                                    Picker("", selection: $item.meal) {
+                                        ForEach(Meal.allCases) { Text($0.label).tag($0.rawValue) }
+                                    }
+                                    .labelsHidden()
                                 }
                             }
                             if item.kind == .habit {

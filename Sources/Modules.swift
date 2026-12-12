@@ -19,7 +19,7 @@ struct ModulePage<Content: View>: View {
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(Theme.ink)
                                 .frame(width: 38, height: 38)
-                                .glassCard(19)
+                                .glassButton(19)
                         }
                         .buttonStyle(.plain)
                         Text(title)
@@ -544,6 +544,7 @@ enum Insights {
         习惯：\(habitText)；今天已打卡：\(doneToday.isEmpty ? "无" : doneToday)
         未完成待办：\(openT.isEmpty ? "无" : openT)
         近7天专注：\(focus) 分钟
+        \(Thread.isMainThread ? MainActor.assumeIsolated { CalorieStats.contextLine() } : "")
         """
     }
 

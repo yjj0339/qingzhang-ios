@@ -9,10 +9,13 @@ struct ChatLine: Codable, Identifiable, Equatable {
     var text: String
     var engine: String = ""
     var failed = false
+    var action: String? = nil        // 这句话是要记东西：原话
+    var actionDone: Bool? = nil
 }
 
 struct AIChatView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var ctx
     @Query(sort: \Entry.date, order: .reverse) private var entries: [Entry]
     @Query private var todos: [TodoItem]
     @Query private var habits: [Habit]
@@ -187,7 +190,9 @@ struct AIChatView: View {
 
     @ViewBuilder
     private func bubble(_ l: ChatLine) -> some View {
-        if l.role == "user" {
+        if let a = l.action {
+            actionBubble(l, a)
+        } else if l.role == "user" {
             HStack {
                 Spacer(minLength: 50)
                 Text(l.text)
@@ -214,7 +219,7 @@ struct AIChatView: View {
                         if l.text.isEmpty {
                             TypingDots()
                         } else {
-                            Text(md(l.text))
+                            Text(md(store.plainReply ? AI.tidy(l.text) : l.text))
                                 .font(.system(size: 16))
                                 .foregroundStyle(l.failed ? Theme.warn : Theme.ink.opacity(0.9))
                                 .lineSpacing(4)
@@ -254,6 +259,90 @@ struct AIChatView: View {
         }
     }
 
+    // MARK: 在聊天里直接记账 / 记热量 / 打卡
+
+    private func actionBubble(_ l: ChatLine, _ text: String) -> some View {
+        let items = Recognizer.parse(text)
+        let done = l.actionDone == true
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: done ? "checkmark" : "square.and.pencil")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(done ? AnyShapeStyle(Theme.income) : AnyShapeStyle(Theme.accentGradient)))
+            VStack(alignment: .leading, spacing: 8) {
+                Text(done ? (l.text.isEmpty ? "已记下" : l.text) : "要帮你记下这些吗？")
+                    .font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
+                ForEach(items) { it in
+                    HStack(spacing: 8) {
+                        Image(systemName: it.kind == .expense || it.kind == .income ? Cats.get(it.category).symbol : it.kind.symbol)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Theme.accent)
+                            .frame(width: 22)
+                        Text(it.kind.label).font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.sub)
+                        Text(it.title).font(.system(size: 14)).foregroundStyle(Theme.ink).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(valueText(it)).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(Theme.ink)
+                    }
+                }
+                if !done {
+                    HStack(spacing: 10) {
+                        Button { confirm(l, items) } label: {
+                            Text("记下").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                                .padding(.horizontal, 18).padding(.vertical, 8)
+                                .background(Capsule().fill(Theme.accentGradient))
+                        }
+                        .buttonStyle(KeyPress())
+                        Button { askInstead(l, text) } label: {
+                            Text("不用，当问题回答").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.sub)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .glassCard(20)
+            Spacer(minLength: 16)
+        }
+    }
+
+    private func valueText(_ it: ParsedItem) -> String {
+        switch it.kind {
+        case .expense: return "-¥" + Money.str(it.cents)
+        case .income: return "+¥" + Money.str(it.cents)
+        case .food: return (it.meal == "exercise" ? "-" : "") + (it.kcal > 0 ? "\(it.kcal) 千卡" : "热量待定")
+        case .habit: return "\(it.count) 次"
+        case .focus: return "\(it.minutes) 分钟"
+        case .todo: return Fmt.due(it.date, hasTime: it.hasTime)
+        case .countdown: return Fmt.make("M月d日").string(from: it.date)
+        }
+    }
+
+    /// 像“午饭35，奶茶18”“早餐两个包子”这种：直接记，不去问大模型
+    static func recordIntent(_ q: String) -> Bool {
+        if q.range(of: "[?？吗呢]|多少|怎么|什么|哪|为什么|如何|分析|总结|建议|帮我看|是不是|能不能|应该", options: .regularExpression) != nil { return false }
+        let items = Recognizer.parse(q)
+        guard !items.isEmpty else { return false }
+        return items.contains { [.expense, .income, .food, .habit, .focus].contains($0.kind) }
+    }
+
+    private func confirm(_ l: ChatLine, _ items: [ParsedItem]) {
+        let r = Saver.save(items, ctx: ctx)
+        guard let i = lines.firstIndex(where: { $0.id == l.id }) else { return }
+        withAnimation(.snappy) {
+            lines[i].actionDone = true
+            lines[i].text = "已记下 \(r.saved) 条" + (r.skipped > 0 ? "（\(r.skipped) 条重复跳过）" : "")
+        }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        ChatStore.save(lines)
+    }
+
+    private func askInstead(_ l: ChatLine, _ text: String) {
+        guard let i = lines.firstIndex(where: { $0.id == l.id }) else { return }
+        lines[i] = ChatLine(role: "assistant", text: "")
+        run()
+    }
+
     private func md(_ s: String) -> AttributedString {
         // 支持 **加粗**、列表等简单格式，保留换行
         let cleaned = s.replacingOccurrences(of: "### ", with: "").replacingOccurrences(of: "## ", with: "").replacingOccurrences(of: "# ", with: "")
@@ -280,7 +369,8 @@ struct AIChatView: View {
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(voice.isRecording ? .white : Theme.accent)
                         .frame(width: 44, height: 44)
-                        .background(Circle().fill(voice.isRecording ? AnyShapeStyle(Theme.warn) : AnyShapeStyle(Color.white.opacity(0.7))))
+                        .background(Circle().fill(voice.isRecording ? AnyShapeStyle(Theme.warn) : AnyShapeStyle(Color.clear)))
+                        .glassButton(22)
                 }
                 .buttonStyle(.plain)
                 TextField("问点什么…", text: $input, axis: .vertical)
@@ -288,8 +378,7 @@ struct AIChatView: View {
                     .lineLimit(1...5)
                     .focused($focused)
                     .padding(.horizontal, 14).padding(.vertical, 11)
-                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white.opacity(0.75)))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+                    .glassCard(22)
                     .submitLabel(.send)
                     .onSubmit { send(input) }
                 Button {
@@ -308,7 +397,6 @@ struct AIChatView: View {
         }
         .padding(.top, 8)
         .padding(.bottom, 10)
-        .background(.ultraThinMaterial)
     }
 
     // MARK: 逻辑
@@ -317,7 +405,7 @@ struct AIChatView: View {
         let ctx = Insights.contextText(entries: entries, budgetYuan: budgetYuan, todos: todos, habits: habits, logs: logs, sessions: sessions)
         return """
         你是「晴账」App 里的私人理财和生活助理，说话温和、简洁、具体，用中文。
-        规则：只根据下面的数据回答，数据里没有的不要编；涉及金额写成 ¥12.5 这样；能算的要算清楚；给建议时要具体可执行；回答一般不超过 200 字，可以用简短的列表。
+        \(AI.styleRules)
         现在是 \(Fmt.make("yyyy年M月d日 EEEE HH:mm").string(from: Date()))。
         用户的数据：
         \(ctx)
@@ -329,6 +417,14 @@ struct AIChatView: View {
         guard !q.isEmpty, !streaming else { return }
         input = ""
         focused = false
+        if Self.recordIntent(q) {
+            withAnimation(.snappy) {
+                lines.append(ChatLine(role: "user", text: q))
+                lines.append(ChatLine(role: "assistant", text: "", action: q))
+            }
+            ChatStore.save(lines)
+            return
+        }
         withAnimation(.snappy) {
             lines.append(ChatLine(role: "user", text: q))
             lines.append(ChatLine(role: "assistant", text: ""))
@@ -356,7 +452,7 @@ struct AIChatView: View {
         let sys = systemPrompt
         task = Task {
             do {
-                for try await c in AI.stream(.chat, system: sys, messages: Array(history), maxTokens: 900, temperature: 0.5) {
+                for try await c in AI.stream(.chat, system: sys, messages: Array(history), maxTokens: store.replyLength.maxTokens, temperature: 0.4) {
                     await MainActor.run {
                         guard idx < lines.count else { return }
                         lines[idx].text += c.text
@@ -425,9 +521,11 @@ enum ChatStore {
 
     static let demo: [ChatLine] = [
         ChatLine(role: "user", text: "这个月钱都花在哪了？"),
-        ChatLine(role: "assistant", text: "这个月到现在一共花了 **¥3,286**，预算 ¥5,000 还剩 ¥1,714，节奏正常。\n\n· **餐饮 ¥1,240**（38%）最多，其中外卖 23 次\n· **住房 ¥1,000**，是房租的一部分\n· **交通 ¥386**，打车占了 ¥290\n\n建议：把一周 2～3 次外卖换成自己做，一个月大约能省 ¥300。", engine: "本地 Qwen3 4B"),
-        ChatLine(role: "user", text: "帮我定一个下个月的预算"),
-        ChatLine(role: "assistant", text: "按你最近三个月的习惯，我建议下个月总预算 **¥4,600**：\n\n· 餐饮 ¥1,100（每天 ¥36 左右）\n· 住房 ¥2,000\n· 交通 ¥300（早高峰换地铁）\n· 购物娱乐 ¥700\n· 机动 ¥500\n\n要不要我把总预算改成 ¥4,600？", engine: "DeepSeek · deepseek-chat")
+        ChatLine(role: "assistant", text: "本月已花 ¥3,286，预算还剩 ¥1,714，节奏正常。\n· 餐饮 ¥1,240 最多，外卖 23 次\n· 交通 ¥386，打车占 ¥290\n· 少点 2 次外卖/周，月省约 ¥300", engine: "本地 Qwen3 4B"),
+        ChatLine(role: "user", text: "午饭牛肉面25块，下午一杯奶茶"),
+        ChatLine(role: "assistant", text: "", action: "午饭牛肉面25块，下午一杯奶茶"),
+        ChatLine(role: "user", text: "今天还能吃多少？"),
+        ChatLine(role: "assistant", text: "今天目标 1,580 千卡，已吃 1,105，还能吃约 475 千卡，晚饭选一份米饭加青菜正好。", engine: "DeepSeek · deepseek-chat")
     ]
 }
 
