@@ -74,6 +74,11 @@ enum CloudClient {
             b["messages"] = messages.filter { $0.role != "system" }.map { ["role": $0.role, "content": $0.content] }
             b["max_tokens"] = maxTokens ?? p.maxTokens
         }
+        // 火山 Agent Plan：默认不开深度思考（快、省积分）；几个关不掉思考的模型用最低档。自己在额外参数里写了就听你的
+        if p.proto == .openai, base(p).contains("/api/plan/") {
+            let mustThink = ["minimax-m4", "glm-5.3", "glm-5.3-flash", "glm-5.4", "kimi-k3.1-pro", "kimi-k3"]
+            b["reasoning_effort"] = mustThink.contains(p.model.lowercased()) ? "low" : "none"
+        }
         if let d = p.extraBody.data(using: .utf8), !p.extraBody.isEmpty,
            let extra = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
             for (k, v) in extra { b[k] = v }
@@ -103,6 +108,9 @@ enum CloudClient {
         case .openai:
             let msg = ((obj["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])
             text = msg?["content"] as? String
+            if (text ?? "").isEmpty, let r = msg?["reasoning_content"] as? String, !r.isEmpty {
+                throw AIError(message: "模型一直在思考，没来得及回答。换个不思考的模型，或把「最多回答字数」调大")
+            }
         case .anthropic:
             text = (obj["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined()
         }
@@ -162,6 +170,8 @@ enum CloudClient {
     // MARK: 模型列表 / 测试
 
     static func listModels(_ p: CloudProvider, key: String? = nil) async throws -> [String] {
+        // 火山 Agent Plan 没有模型列表接口：直接给内置的全部模型
+        if base(p).contains("/api/plan/"), let pre = Presets.get("volcplan") { return pre.models }
         guard let url = modelsURL(p) else { throw AIError(message: "接口地址不对") }
         var req = URLRequest(url: url, timeoutInterval: 15)
         for (k, v) in headers(p, key: key ?? p.key) where k != "Content-Type" { req.setValue(v, forHTTPHeaderField: k) }
@@ -179,7 +189,7 @@ enum CloudClient {
         let t0 = Date()
         do {
             let r = try await complete(p, system: "你是测试助手。", messages: [ChatMsg(role: "user", content: "请只回答：连接成功")],
-                                       maxTokens: 20, temperature: 0, timeout: 25)
+                                       maxTokens: 64, temperature: 0, timeout: 25)
             let ms = Int(Date().timeIntervalSince(t0) * 1000)
             return (true, ms, r.isEmpty ? "连接成功" : String(r.prefix(30)))
         } catch {
