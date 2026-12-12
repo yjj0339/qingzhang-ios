@@ -125,14 +125,9 @@ struct CaptureView: View {
                 }
             }
             Spacer()
-            Button {
+            GlassIconButton(title: "打字", systemImage: showTyping ? "keyboard.chevron.compact.down" : "keyboard") {
                 showTyping.toggle()
                 if showTyping { typingFocused = true }
-            } label: {
-                Image(systemName: showTyping ? "keyboard.chevron.compact.down" : "keyboard")
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(Theme.sub)
-                    .frame(width: 44, height: 32)
             }
         }
     }

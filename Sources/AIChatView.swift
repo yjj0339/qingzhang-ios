@@ -107,17 +107,13 @@ struct AIChatView: View {
             }
             .buttonStyle(.plain)
             Spacer()
-            Button {
+            GlassIconButton(title: "新对话", systemImage: "square.and.pencil") {
                 task?.cancel(); task = nil
                 withAnimation(.snappy) { lines = [] }
                 ChatStore.save([])
-            } label: {
-                Image(systemName: "square.and.pencil")
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(lines.isEmpty ? Theme.faint : Theme.accent)
-                    .frame(width: 44, height: 32)
             }
             .disabled(lines.isEmpty)
+            .opacity(lines.isEmpty ? 0.5 : 1)
         }
         .padding(.horizontal, 16)
         .padding(.top, 16)

@@ -61,7 +61,7 @@ struct MineView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Text("晴账 3.2 · 所有数据只存在这台 iPhone 上，不联网也能用")
+                    Text("晴账 3.3 · 所有数据只存在这台 iPhone 上，不联网也能用")
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.faint)
                         .padding(.top, 6)

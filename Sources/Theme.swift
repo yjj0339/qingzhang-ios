@@ -110,7 +110,7 @@ struct CloseButton: View {
     let action: () -> Void
     var body: some View {
         if #available(iOS 26.0, *) {
-            Button(title, systemImage: "xmark", role: .close, action: action)
+            Button(title, systemImage: "xmark", role: .close, action: action).tint(Theme.ink)
         } else {
             Button(title, action: action)
         }

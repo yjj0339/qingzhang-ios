@@ -25,6 +25,7 @@ struct WorkbenchView: View {
     @State private var aiText: String? = nil
     @State private var aiLoading = false
     @State private var showChat = Launch.args.contains("-aiChat")
+    @State private var showMine = Theme.native && Launch.tab == 3
     @ObservedObject private var aiStore = AIStore.shared
     @ObservedObject private var localLLM = LocalLLM.shared
 
@@ -81,14 +82,26 @@ struct WorkbenchView: View {
             }
             .nativeNav(greeting, subtitle: Fmt.make("M月d日 EEEE").string(from: Date()))
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { showChat = true } label: {
                         Label(AI.available ? "问 AI" : AI.statusText, systemImage: "sparkles")
-                            .labelStyle(.titleAndIcon)
+                    }
+                    Button { showMine = true } label: {
+                        Label("我的", systemImage: "person.crop.circle")
                     }
                 }
             }
             .sheet(isPresented: $showChat) { AIChatView() }
+            .sheet(isPresented: $showMine) {
+                NavigationStack {
+                    MineView()
+                        .navigationTitle("我的")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { CloseButton(title: "关闭") { showMine = false } }
+                        }
+                }
+            }
         }
     }
 

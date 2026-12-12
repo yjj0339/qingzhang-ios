@@ -31,7 +31,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
 struct RootView: View {
     @EnvironmentObject private var watcher: ScreenshotWatcher
-    @State private var tab: Int = Launch.tab
+    // iOS 26 底部导航最多放 5 个（含麦克风），「我的」挪到工作台右上角的头像
+    @State private var tab: Int = Theme.native && Launch.tab == 3 ? 0 : Launch.tab
     @State private var showAdd: Bool = Launch.showAdd
     @State private var showCapture: Bool = Launch.args.contains("-capture")
     @State private var capturePrefill: [ParsedItem] = []
@@ -148,9 +149,6 @@ struct NativeTabs: View {
             }
             Tab("报告", systemImage: "chart.pie.fill", value: 2) {
                 StatsView()
-            }
-            Tab("我的", systemImage: "person.crop.circle", value: 3) {
-                MineView()
             }
             Tab("说一句", systemImage: "mic.fill", value: micTab, role: .search) {
                 FlowBackground()
