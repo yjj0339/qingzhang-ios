@@ -111,6 +111,18 @@ add('meituan_order', page(`<div class="nav"><span class="back">‹</span>订单�
 <div class="card order"><div class="line"><span>下单时间</span><span>2026-12-11 11:48:20</span></div><div class="line"><span>订单号</span><span>6012345678901234</span></div></div>`),
   [{ cents: 850, income: false, merchant: '蜜雪冰城', date: '2026-12-11 11:48', cat: 'drink' }]);
 
+add('shop_order', page(`<div class="nav"><span class="back">‹</span>完成</div>
+<div class="card order"><div style="font-size:18px;color:#e33;font-weight:700">已准时送达</div>
+<div style="font-size:14px;color:#888;margin:6px 0 12px">您的订单已签收，可对快递员的服务进行评价</div>
+<div style="font-size:16px;font-weight:600">晴园小区 3 栋 2 单元 1203 室 放门口</div><div style="font-size:14px;color:#888;margin-top:6px">小林 138****5678</div></div>
+<div class="card order"><div style="font-size:17px;font-weight:700;margin-bottom:12px">暖町京东自营旗舰店</div>
+<div style="display:flex;justify-content:space-between"><div style="font-size:15px">暖町毛线帽女冬保暖<br><span style="color:#999;font-size:13px">数量 x1</span></div>
+<div style="text-align:right"><span style="font-size:13px">到手</span><span style="font-size:30px;font-weight:700">¥39</span><br><span style="color:#999;font-size:14px;text-decoration:line-through">¥45.9</span></div></div>
+<div class="line" style="margin-top:18px"><span style="color:#888">实付款</span><span><span style="color:#e33">共减¥19.75</span>　合计<b style="font-size:20px">¥26.15</b></span></div>
+<div class="line"><span style="color:#888">订单编号</span><span>370940200756613</span></div>
+<div class="line"><span style="color:#888">下单时间</span><span>2026-12-10 20:15:33</span></div></div>`, '#fff'),
+  [{ cents: 2615, income: false, merchant: '暖町', date: '2026-12-10 20:15' }]);
+
 add('bank_sms', page(`<div class="nav">信息</div><div class="sms">【招商银行】您账户1234于12月11日12:30在瑞幸咖啡快捷支付19.90元，余额1,234.56元。</div>`, '#f2f2f7'),
   [{ cents: 1990, income: false, merchant: '瑞幸咖啡', date: '2026-12-11 12:30', cat: 'drink' }]);
 

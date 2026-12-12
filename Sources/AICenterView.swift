@@ -555,8 +555,8 @@ struct AICenterView: View {
                 .frame(width: 42, height: 42)
                 .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Theme.income.opacity(0.14)))
             VStack(alignment: .leading, spacing: 2) {
-                Text("截图认不出时让 AI 再看一遍").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
-                Text("只发送截图里识别出的文字，不发图片").font(.system(size: 12)).foregroundStyle(Theme.faint)
+                Text("截图交给大模型读").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
+                Text("手机里有模型就先用它读，更准、不出手机；没有时规则认不出才问云端，只发文字不发图").font(.system(size: 12)).foregroundStyle(Theme.faint)
             }
             Spacer()
             Toggle("", isOn: $store.aiForScreenshots).labelsHidden().tint(Theme.accent)

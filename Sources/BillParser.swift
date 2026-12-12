@@ -387,22 +387,48 @@ enum BillParser {
 
     // MARK: - 订单页（美团 / 淘宝 / 京东…）
 
+    /// 一段文字里最后一个“不是优惠”的 ¥ 金额：“共减¥19.75 合计¥26.15” → 26.15
+    private static let rowAmtRe = try! NSRegularExpression(pattern:
+        "(减|优惠|省|折扣|券|红包|立减|到手|原价|运费)?\\s*[¥Y]\\s*(\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.(\\d{1,2}))?")
+    static func payAmount(in s: String) -> Int? {
+        let ns = s as NSString
+        var last: Int? = nil
+        for m in rowAmtRe.matches(in: s, range: NSRange(location: 0, length: ns.length)) {
+            if m.range(at: 1).location != NSNotFound { continue }
+            let ip = ns.substring(with: m.range(at: 2)).replacingOccurrences(of: ",", with: "")
+            var fp = m.range(at: 3).location != NSNotFound ? ns.substring(with: m.range(at: 3)) : "00"
+            if fp.count == 1 { fp += "0" }
+            if let i = Int(ip), let f = Int(fp) { last = i * 100 + f }
+        }
+        return last
+    }
+
     static func parseOrder(_ lines: [OCRLine], all: String, src: String, amounts: [Amt], fallbackDate: Date) -> Bill? {
         var found: (cents: Int, line: OCRLine)? = nil
         outer: for label in orderLabels {
-            for l in lines where l.text.hasPrefix(label) || l.text.contains(label + ":") || l.text.contains(label + " ") {
+            for l in lines where l.text.contains(label) {
                 let after = l.text.components(separatedBy: label).dropFirst().joined()
-                if let c = firstNumber(after), after.contains(".") || after.contains("¥") || after.contains("Y") || after.contains("元") {
+                let head = after.trimmingCharacters(in: CharacterSet(charactersIn: " :：\t")).first
+                // 标签后面要么紧跟金额，要么什么都没有（金额在同一行右边）
+                guard head == nil || head == "¥" || head == "Y" || head!.isNumber || after.contains("¥") else { continue }
+                if let c = payAmount(in: after) { found = (c, l); break outer }
+                if let c = firstNumber(after), after.contains(".") || after.contains("元") {
                     found = (c, l); break outer
                 }
+                let row = sameRow(l, lines).filter { $0.x > l.x }.sorted { $0.x < $1.x }.map { $0.text }.joined(separator: " ")
+                if let c = payAmount(in: row) { found = (c, l); break outer }
                 if let v = sameRow(l, lines).filter({ $0.x > l.x }).compactMap({ x in pureAmount(x.text).map { ($0.cents, x) } }).first {
                     found = (v.0, v.1); break outer
                 }
             }
         }
         guard let f = found else { return nil }
-        // 有更大号的详情金额时（比如微信详情页里出现“优惠”），听详情页的
-        if let big = amounts.max(by: { $0.line.h < $1.line.h }), big.line.h > f.line.h * 1.5 { return nil }
+        // 有更大号的详情金额时（比如微信详情页里出现“优惠”），听详情页的；但电商的大号“到手价/券后价”不算
+        if let big = amounts.max(by: { $0.line.h < $1.line.h }), big.line.h > f.line.h * 1.5 {
+            let bigRow = ([big.line] + sameRow(big.line, lines)).map { $0.text }.joined()
+            let promo = ["到手", "券后", "预估", "原价"].contains { bigRow.contains($0) }
+            if !promo && !all.contains("订单编号") { return nil }
+        }
         let platform = platformWords.first { all.contains($0.0) }?.1 ?? ""
         let shop = lines.first { l in (l.text.contains("店") || l.text.contains("旗舰")) && !isNoise(l.text) && l.text.count <= 24 && !l.text.contains("商店") }?.text
         var b = Bill(cents: f.cents, isIncome: false, merchant: cleanMerchant(shop ?? platform), source: src == "截图" && !platform.isEmpty ? platform : src)

@@ -58,8 +58,11 @@ enum AI {
     // MARK: 调用
 
     /// 一次性回答，返回 (内容, 用的哪个模型)
-    static func complete(_ task: AITask, system: String, prompt: String, maxTokens: Int = 700, temperature: Double = 0.3, allowLocal: Bool = true) async -> (String, String)? {
-        for e in chain(task) where allowLocal || e != .local {
+    /// 手机里有没有能用的模型（下载好的 Qwen 或 Apple 智能），按你的「先用谁」设置
+    static var localAvailable: Bool { chain(.parse).contains { !$0.isCloud } }
+
+    static func complete(_ task: AITask, system: String, prompt: String, maxTokens: Int = 700, temperature: Double = 0.3, allowLocal: Bool = true, localOnly: Bool = false) async -> (String, String)? {
+        for e in chain(task) where (allowLocal || e != .local) && (!localOnly || !e.isCloud) {
             do {
                 let r: String
                 switch e {
@@ -286,8 +289,10 @@ enum AI {
 
     // MARK: 截图兜底：规则认不出时，把识别出的文字交给大模型
 
-    static func parseOCR(_ raw: String, shotDate: Date) async -> [ParsedItem]? {
-        guard AIStore.shared.aiForScreenshots, !chain(.parse).isEmpty, raw.count > 6 else { return nil }
+    /// localOnly = true：只用手机里的模型（截图内容不出手机）
+    static func parseOCR(_ raw: String, shotDate: Date, localOnly: Bool = false) async -> [ParsedItem]? {
+        guard AIStore.shared.aiForScreenshots, raw.count > 6 else { return nil }
+        guard localOnly ? localAvailable : !chain(.parse).isEmpty else { return nil }
         let exp = Cats.expense.map { "\($0.id)=\($0.name)" }.joined(separator: ",")
         let inc = Cats.incomeList.map { "\($0.id)=\($0.name)" }.joined(separator: ",")
         let system = """
@@ -295,11 +300,17 @@ enum AI {
         每条：{"kind":"expense|income","amount":数字,"category":"分类id","title":"商家或用途","date":"yyyy-MM-dd HH:mm"}
         支出分类id：\(exp)
         收入分类id：\(inc)
-        注意：余额、优惠、原价、单号、合计前的小项都不是一笔账；订单页只取“实付”。没写时间就用 \(Fmt.make("yyyy-MM-dd HH:mm").string(from: shotDate))。如果根本不是账单就输出 []。
+        注意：
+        1. 一张订单只算一笔。电商订单页（京东、淘宝、拼多多、美团等）只取“实付款 / 实付 / 合计”后面的钱。
+        2. 到手价、券后价、原价、划线价、共减、优惠、红包、运费险、余额、单价都不是这笔账的金额。
+        3. 订单编号、手机号、快递员、地址、门牌号里的数字都不是金额。
+        4. title 写买的东西的简称（比如“毛线帽”“柠檬水”），没有商品就写商家名，不超过 8 个字。
+        5. 金额必须是截图文字里原样出现过的数字，不要自己算、不要编。
+        没写时间就用 \(Fmt.make("yyyy-MM-dd HH:mm").string(from: shotDate))。如果根本不是账单就输出 []。
         """
-        guard let out = await complete(.parse, system: system, prompt: String(raw.prefix(2500)), maxTokens: 600, temperature: 0.1),
+        guard let out = await complete(.parse, system: system, prompt: String(raw.prefix(2500)), maxTokens: 600, temperature: 0.1, localOnly: localOnly),
               var items = decodeItems(out.0) else { return nil }
-        items = items.filter { $0.kind == .expense || $0.kind == .income }
+        items = items.filter { ($0.kind == .expense || $0.kind == .income) && appears($0.cents, in: raw) }
         for i in items.indices {
             items[i].source = "screenshot"
             items[i].merchant = items[i].title
@@ -307,6 +318,19 @@ enum AI {
             items[i].fingerprint = "\(items[i].cents)|\(Int(items[i].date.timeIntervalSince1970 / 60))"
         }
         return items.isEmpty ? nil : items
+    }
+
+    /// 金额在截图文字里真的出现过（26.15 / 26.1 / 26），防止模型编数字
+    static func appears(_ cents: Int, in raw: String) -> Bool {
+        guard cents > 0 else { return false }
+        let t = raw.replacingOccurrences(of: ",", with: "").replacingOccurrences(of: " ", with: "")
+        let y = cents / 100, f = cents % 100
+        var forms = [String(format: "%d.%02d", y, f)]
+        if f % 10 == 0 { forms.append(String(format: "%d.%d", y, f / 10)) }
+        if f == 0 { forms.append("\(y)") }
+        return forms.contains { form in
+            t.range(of: "(?<![\\d.])" + NSRegularExpression.escapedPattern(for: form) + "(?![\\d])", options: .regularExpression) != nil
+        }
     }
 }
 

@@ -171,6 +171,17 @@
   ]
  },
  {
+  "file": "shop_order.png",
+  "items": [
+   {
+    "cents": 2615,
+    "income": false,
+    "merchant": "暖町",
+    "date": "2026-12-10 20:15"
+   }
+  ]
+ },
+ {
   "file": "bank_sms.png",
   "items": [
    {

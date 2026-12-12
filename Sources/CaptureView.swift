@@ -389,8 +389,15 @@ struct CaptureView: View {
                        let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject,
                        let d = asset.creationDate { shotDate = d }
                     let r = await BillScanner.scanDetailed(img, date: shotDate)
-                    var got = r.items
-                    // 规则认不出来时，交给大模型再看一遍识别出的文字
+                    var got: [ParsedItem] = []
+                    // 1) 手机里有模型（下载好的 Qwen / Apple 智能）：先让它读懂整张截图，更准，内容不出手机
+                    if !r.raw.isEmpty, AI.localAvailable, let ai = await AI.parseOCR(r.raw, shotDate: shotDate, localOnly: true) {
+                        await MainActor.run { aiScanned = true }
+                        got = applyMemory(ai)
+                    }
+                    // 2) 规则识别兜底
+                    if got.isEmpty { got = r.items }
+                    // 3) 规则也认不出来，才交给云端模型看一遍识别出的文字
                     if got.isEmpty, !r.raw.isEmpty, let ai = await AI.parseOCR(r.raw, shotDate: shotDate) {
                         await MainActor.run { aiScanned = true }
                         got = applyMemory(ai)
